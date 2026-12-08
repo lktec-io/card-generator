@@ -1,30 +1,21 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  MdAdd, MdEvent, MdClose, MdCalendarToday,
-  MdLocationOn, MdPeople, MdCheckCircle, MdArrowForward, MdDelete,
-  MdGridView, MdViewList, MdShield, MdExpandMore, MdAccessTime, MdPhone, MdHowToReg, MdCheckroom,
-} from 'react-icons/md';
+  FiArrowRight, FiCalendar, FiCheckCircle, FiChevronDown, FiClock, FiGrid,
+  FiList, FiMapPin, FiPhone, FiPlus, FiShield, FiTrash2, FiUserCheck, FiUsers,
+} from 'react-icons/fi';
 import { listEvents, createEvent, deleteEvent, listUsersDropdown } from '../utils/api';
 import { isAdmin } from '../utils/auth';
 import ConfirmModal from '../components/ConfirmModal';
+import GlassModal from '../components/GlassModal';
 import '../styles/events.css';
+import '../styles/ui-green.css';
+import '../styles/events-green.css';
 
 const EVENT_TYPES = [
   'Wedding', 'Kitchen Party', 'Birthday', 'Sendoff',
   'Graduation', 'Conference', 'Church Event', 'Corporate Event',
 ];
-
-const TYPE_COLORS = {
-  'Wedding':        '#d4af37',
-  'Birthday':       '#a78bfa',
-  'Kitchen Party':  '#fb923c',
-  'Sendoff':        '#34d399',
-  'Graduation':     '#60a5fa',
-  'Conference':     '#f87171',
-  'Church Event':   '#fbbf24',
-  'Corporate Event':'#94a3b8',
-};
 
 const EMPTY_FORM = {
   event_name: '', event_type: 'Wedding', event_mode: 'invitation', event_date: '', event_time: '',
@@ -58,22 +49,22 @@ function EventDetails({ ev, id }) {
   return (
     <div className="ev-more" id={id}>
       <dl className="ev-more-grid">
-        {ev.event_time && <div><dt><MdAccessTime size={13} /> Time</dt><dd>{ev.event_time}</dd></div>}
-        {ev.venue && <div><dt><MdLocationOn size={13} /> Venue</dt><dd>{ev.venue}</dd></div>}
-        {!isContribution && <div><dt><MdShield size={13} /> Assigned</dt><dd>{assigneeLabel(ev)}</dd></div>}
-        {ev.contact_name && <div><dt><MdPhone size={13} /> Contact</dt><dd>{ev.contact_name}{ev.contact_phone ? ` · ${ev.contact_phone}` : ''}</dd></div>}
-        <div><dt><MdPeople size={13} /> Invited</dt><dd>{ev.total_invitations ?? 0}</dd></div>
-        {!isContribution && <div><dt><MdCheckCircle size={13} /> Checked in</dt><dd>{ev.checked_in ?? 0}</dd></div>}
-        {!isContribution && <div><dt><MdHowToReg size={13} /> RSVP</dt><dd>{ev.rsvp_attending ?? 0} attending · {ev.rsvp_declined ?? 0} declined</dd></div>}
-        {isContribution && <div><dt><MdEvent size={13} /> Mode</dt><dd>Contribution campaign</dd></div>}
+        {ev.event_time && <div><dt><FiClock size={13} /> Time</dt><dd>{ev.event_time}</dd></div>}
+        {ev.venue && <div><dt><FiMapPin size={13} /> Venue</dt><dd>{ev.venue}</dd></div>}
+        {!isContribution && <div><dt><FiShield size={13} /> Assigned</dt><dd>{assigneeLabel(ev)}</dd></div>}
+        {ev.contact_name && <div><dt><FiPhone size={13} /> Contact</dt><dd>{ev.contact_name}{ev.contact_phone ? ` · ${ev.contact_phone}` : ''}</dd></div>}
+        <div><dt><FiUsers size={13} /> Invited</dt><dd>{ev.total_invitations ?? 0}</dd></div>
+        {!isContribution && <div><dt><FiCheckCircle size={13} /> Checked in</dt><dd>{ev.checked_in ?? 0}</dd></div>}
+        {!isContribution && <div><dt><FiUserCheck size={13} /> RSVP</dt><dd>{ev.rsvp_attending ?? 0} attending · {ev.rsvp_declined ?? 0} declined</dd></div>}
+        {isContribution && <div><dt><FiCalendar size={13} /> Mode</dt><dd>Contribution campaign</dd></div>}
         {!isContribution && ev.maps_link && (
-          <div><dt><MdLocationOn size={13} /> Map</dt>
+          <div><dt><FiMapPin size={13} /> Map</dt>
             <dd><a href={ev.maps_link} target="_blank" rel="noreferrer" className="ev-more-link" onClick={(e) => e.stopPropagation()}>Open directions</a></dd></div>
         )}
       </dl>
       {!isContribution && (ev.dress_code_main || ev.dress_code_secondary || ev.dress_code_accent || ev.dress_code_notes) && (
         <div className="ev-more-dress">
-          <span className="ev-more-dress-label"><MdCheckroom size={13} /> Dress code</span>
+          <span className="ev-more-dress-label"><FiUsers size={13} /> Dress code</span>
           <span className="ev-more-swatches">
             {[['Primary', ev.dress_code_main], ['Secondary', ev.dress_code_secondary], ['Accent', ev.dress_code_accent]]
               .filter(([, c]) => c)
@@ -96,7 +87,7 @@ function DetailsToggle({ ev, open, onToggle }) {
       onClick={(e) => onToggle(e, ev.id)}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      {open ? 'Hide Details' : 'View All Details'} <MdExpandMore size={16} aria-hidden="true" />
+      {open ? 'Hide details' : 'View details'} <FiChevronDown size={15} aria-hidden="true" />
     </button>
   );
 }
@@ -106,10 +97,18 @@ function formatDate(raw) {
   return new Date(raw).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** Cards open on Enter/Space as well as click — same destination as before. */
+function openOnKey(e, go) {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+}
+
 export default function EventsPage() {
   const [events,     setEvents]     = useState([]);
   const [loading,    setLoading]    = useState(true);
-  const [showForm,   setShowForm]   = useState(false);
+  // "New Event" from the Dashboard arrives as /events?new=1 and opens the form
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showForm,   setShowForm]   = useState(() => searchParams.get('new') === '1');
   const [viewMode,   setViewMode]   = useState(() => localStorage.getItem('eventsView') || 'grid');
 
   const switchView = (v) => { setViewMode(v); localStorage.setItem('eventsView', v); };
@@ -121,6 +120,12 @@ export default function EventsPage() {
   // Each event expands on its own; nothing is expanded by default.
   const [openIds,    setOpenIds]    = useState(() => new Set());
   const navigate = useNavigate();
+
+  // Drop ?new=1 once read, so a reload or Back does not reopen the form
+  useEffect(() => {
+    if (searchParams.has('new')) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggleDetails = (e, id) => {
     e.stopPropagation();                         // never opens the event page
@@ -182,39 +187,41 @@ export default function EventsPage() {
   };
 
   return (
-    <div className="events-page page-enter">
+    <div className="events-page ui-green ep-page page-enter">
       <div className="events-container">
 
         {/* ── Header ── */}
-        <div className="events-header">
+        <header className="g-page-head">
           <div>
-            <span className="events-ornament">— Cardhub Events —</span>
-            <h1>Events</h1>
-            <p>Manage weddings, parties, conferences & more</p>
+            <p className="g-eyebrow">My Events</p>
+            <h1 className="g-title">Events</h1>
+            <p className="g-subtitle">Manage weddings, parties, conferences and more — open an event to work with its guests.</p>
           </div>
-          <div className="events-header-right">
-            <div className="view-toggle">
-              <button className={`view-toggle-btn${viewMode === 'list' ? ' active' : ''}`} onClick={() => switchView('list')} title="List view">
-                <MdViewList size={18} />
+          <div className="g-head-actions">
+            <div className="ep-view" role="group" aria-label="Layout">
+              <button type="button" className={`ep-view-btn${viewMode === 'list' ? ' active' : ''}`} onClick={() => switchView('list')} title="List view" aria-label="List view" aria-pressed={viewMode === 'list'}>
+                <FiList />
               </button>
-              <button className={`view-toggle-btn${viewMode === 'grid' ? ' active' : ''}`} onClick={() => switchView('grid')} title="Grid view">
-                <MdGridView size={18} />
+              <button type="button" className={`ep-view-btn${viewMode === 'grid' ? ' active' : ''}`} onClick={() => switchView('grid')} title="Grid view" aria-label="Grid view" aria-pressed={viewMode === 'grid'}>
+                <FiGrid />
               </button>
             </div>
-            <button className="btn-gold" onClick={() => { setShowForm(true); setFormError(''); }}>
-              <MdAdd size={18} /> Create Event
+            <button className="g-btn g-btn--primary" onClick={() => { setShowForm(true); setFormError(''); }}>
+              <FiPlus aria-hidden="true" /> New Event
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* ── Create form ── */}
-        {showForm && (
-          <div className="event-form-card">
-            <div className="event-form-head">
-              <h2>New Event</h2>
-              <button className="event-form-close" onClick={() => setShowForm(false)}><MdClose /></button>
-            </div>
+        {/* ── Create form — the same form, now in a centered dialog ── */}
+        <GlassModal
+          open={showForm}
+          onClose={() => setShowForm(false)}
+          title="New Event"
+          subtitle="Fill in the event details. Only the name is required."
+          icon={<FiCalendar />}
+        >
             <form onSubmit={handleCreate} className="event-form">
+              <p className="ef-section">Basics</p>
 
               {/* ── Name + type ── */}
               <div className="ef-row">
@@ -244,6 +251,7 @@ export default function EventsPage() {
                 </div>
               </div>
 
+              <p className="ef-section">Venue &amp; contact</p>
               {/* ── Venue + maps ── */}
               <div className="ef-row">
                 <div className="ef-field ef-field--wide">
@@ -268,6 +276,7 @@ export default function EventsPage() {
                 </div>
               </div>
 
+              <p className="ef-section">Dress code</p>
               {/* ── Dress code ── */}
               <div className="ef-row ef-row--3">
                 <div className="ef-field">
@@ -324,43 +333,56 @@ export default function EventsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        )}
+        </GlassModal>
 
         {/* ── Events list ── */}
         {loading ? (
-          <div className="events-loading"><div className="ev-spinner" /> Loading events…</div>
+          <div className="g-loading"><span className="g-spinner" aria-hidden="true" /> Loading events…</div>
         ) : events.length === 0 ? (
-          <div className="events-empty">
-            <MdEvent size={52} />
-            <h3>No Events Yet</h3>
+          <div className="g-panel g-empty ep-empty">
+            <FiCalendar aria-hidden="true" />
+            <h3>No events yet</h3>
             <p>Create your first event to start managing invitations.</p>
-            <button className="btn-gold" onClick={() => setShowForm(true)}>
-              <MdAdd size={16} /> Create Event
+            <button className="g-btn g-btn--primary" onClick={() => setShowForm(true)}>
+              <FiPlus aria-hidden="true" /> New Event
             </button>
           </div>
         ) : viewMode === 'grid' ? (
           /* ── GRID VIEW ── */
           <div className="events-grid">
             {events.map(ev => (
-              <div key={ev.id} className="event-card" onClick={() => navigate(`/events/${ev.id}`)}>
-                <div className="event-card-accent" style={{ background: TYPE_COLORS[ev.event_type] || '#94a3b8' }} />
+              <div
+                key={ev.id}
+                className="event-card"
+                role="link"
+                tabIndex={0}
+                aria-label={`Open ${ev.event_name}`}
+                onClick={() => navigate(`/events/${ev.id}`)}
+                onKeyDown={(e) => openOnKey(e, () => navigate(`/events/${ev.id}`))}
+              >
                 <div className="event-card-body">
                   <div className="event-card-top">
-                    <span className="event-card-type" style={{ color: TYPE_COLORS[ev.event_type] || '#94a3b8' }}>{ev.event_type}</span>
-                    <button className="event-delete-btn" onClick={e => { e.stopPropagation(); setDeleteId(ev.id); }} title="Delete"><MdDelete size={15} /></button>
+                    <span className="ep-chips">
+                      {ev.event_type && <span className="g-chip">{ev.event_type}</span>}
+                      {eventStatus(ev.event_date) && <span className={`g-chip g-chip--${eventStatus(ev.event_date).key}`}>{eventStatus(ev.event_date).label}</span>}
+                    </span>
+                    <button className="event-delete-btn" onClick={e => { e.stopPropagation(); setDeleteId(ev.id); }} onKeyDown={(e) => e.stopPropagation()} title="Delete event" aria-label={`Delete ${ev.event_name}`}><FiTrash2 size={15} /></button>
                   </div>
                   <h3 className="event-card-name">{ev.event_name}</h3>
                   <div className="event-card-meta">
-                    {ev.event_date && <span><MdCalendarToday size={13} /> {formatDate(ev.event_date)}</span>}
-                    {eventStatus(ev.event_date) && <span className={`ev-status ev-status--${eventStatus(ev.event_date).key}`}>{eventStatus(ev.event_date).label}</span>}
-                    <span><MdPeople size={13} /> {ev.total_invitations ?? 0} invited</span>
+                    {ev.event_date && <span><FiCalendar size={13} /> {formatDate(ev.event_date)}</span>}
+                    {ev.venue && <span className="ep-venue"><FiMapPin size={13} /> {ev.venue}</span>}
+                  </div>
+                  <div className="ep-figures">
+                    <span><FiUsers size={13} aria-hidden="true" /><strong>{ev.total_invitations ?? 0}</strong> invited</span>
+                    {ev.event_mode !== 'contribution' && <span><FiCheckCircle size={13} aria-hidden="true" /><strong>{ev.checked_in ?? 0}</strong> checked in</span>}
+                    {ev.event_mode !== 'contribution' && <span><FiUserCheck size={13} aria-hidden="true" /><strong>{ev.rsvp_attending ?? 0}</strong> RSVP</span>}
                   </div>
                   {openIds.has(ev.id) && <EventDetails ev={ev} id={`ev-more-${ev.id}`} />}
                 </div>
                 <div className="event-card-footer">
                   <DetailsToggle ev={ev} open={openIds.has(ev.id)} onToggle={toggleDetails} />
-                  <span className="event-card-open">Open <MdArrowForward size={15} /></span>
+                  <span className="event-card-open">Open event <FiArrowRight size={15} /></span>
                 </div>
               </div>
             ))}
@@ -369,28 +391,36 @@ export default function EventsPage() {
           /* ── LIST VIEW ── */
           <div className="events-list-view">
             {events.map(ev => (
-              <div key={ev.id} className="events-list-row" onClick={() => navigate(`/events/${ev.id}`)}>
-                <div className="events-list-accent" style={{ background: TYPE_COLORS[ev.event_type] || '#94a3b8' }} />
+              <div
+                key={ev.id}
+                className="events-list-row"
+                role="link"
+                tabIndex={0}
+                aria-label={`Open ${ev.event_name}`}
+                onClick={() => navigate(`/events/${ev.id}`)}
+                onKeyDown={(e) => openOnKey(e, () => navigate(`/events/${ev.id}`))}
+              >
+                <span className="ep-row-icon" aria-hidden="true"><FiCalendar /></span>
                 <div className="events-list-main">
                   <div className="events-list-name-row">
-                    <span className="events-list-type" style={{ color: TYPE_COLORS[ev.event_type] || '#94a3b8' }}>{ev.event_type}</span>
                     <h3 className="events-list-name">{ev.event_name}</h3>
                   </div>
                   <div className="events-list-meta">
-                    {ev.event_date && <span><MdCalendarToday size={13} /> {formatDate(ev.event_date)}</span>}
-                    {eventStatus(ev.event_date) && <span className={`ev-status ev-status--${eventStatus(ev.event_date).key}`}>{eventStatus(ev.event_date).label}</span>}
+                    {ev.event_type && <span className="g-chip">{ev.event_type}</span>}
+                    {eventStatus(ev.event_date) && <span className={`g-chip g-chip--${eventStatus(ev.event_date).key}`}>{eventStatus(ev.event_date).label}</span>}
+                    {ev.event_date && <span><FiCalendar size={13} /> {formatDate(ev.event_date)}</span>}
                     <DetailsToggle ev={ev} open={openIds.has(ev.id)} onToggle={toggleDetails} />
                   </div>
                   {openIds.has(ev.id) && <EventDetails ev={ev} id={`ev-more-${ev.id}`} />}
                 </div>
                 <div className="events-list-stats">
-                  <span className="ev-stat"><MdPeople size={14}/><strong>{ev.total_invitations ?? 0}</strong></span>
-                  <span className="ev-stat ev-stat--green"><MdCheckCircle size={14}/><strong>{ev.checked_in ?? 0}</strong></span>
-                  <span className="ev-stat ev-stat--gold"><MdPeople size={14}/><strong>{ev.rsvp_attending ?? 0}</strong></span>
+                  <span className="ev-stat" title="Invited"><FiUsers size={14} aria-hidden="true" /><strong>{ev.total_invitations ?? 0}</strong><span className="ep-sr">invited</span></span>
+                  <span className="ev-stat" title="Checked in"><FiCheckCircle size={14} aria-hidden="true" /><strong>{ev.checked_in ?? 0}</strong><span className="ep-sr">checked in</span></span>
+                  <span className="ev-stat" title="RSVP attending"><FiUserCheck size={14} aria-hidden="true" /><strong>{ev.rsvp_attending ?? 0}</strong><span className="ep-sr">RSVP attending</span></span>
                 </div>
                 <div className="events-list-actions">
-                  <button className="event-delete-btn" onClick={e => { e.stopPropagation(); setDeleteId(ev.id); }} title="Delete"><MdDelete size={15} /></button>
-                  <MdArrowForward size={16} className="events-list-arrow" />
+                  <button className="event-delete-btn" onClick={e => { e.stopPropagation(); setDeleteId(ev.id); }} onKeyDown={(e) => e.stopPropagation()} title="Delete event" aria-label={`Delete ${ev.event_name}`}><FiTrash2 size={15} /></button>
+                  <FiArrowRight size={16} className="events-list-arrow" aria-hidden="true" />
                 </div>
               </div>
             ))}

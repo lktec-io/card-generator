@@ -1,12 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+// Feather icons, imported under the names this page already used
 import {
-  ArrowLeft, Calendar, ChartColumn, CircleCheck, Download,
-  Eye, Heart, Hourglass, ImagePlus, LayoutGrid,
-  List, Map, MapPin, MessageSquareText, Pencil, Save,
-  Search, Share2, Shield, ThumbsDown, ThumbsUp, Ticket,
-  Trash2, Users, UsersRound, X, MessageCircle, ChevronDown, ChevronLeft, ChevronRight,
-} from 'lucide-react';
+  FiArrowLeft as ArrowLeft, FiCalendar as Calendar, FiBarChart2 as ChartColumn,
+  FiCheckCircle as CircleCheck, FiDownload as Download, FiEye as Eye, FiHeart as Heart,
+  FiClock as Hourglass, FiImage as ImagePlus, FiGrid as LayoutGrid, FiList as List,
+  FiMap as Map, FiMapPin as MapPin, FiMessageSquare as MessageSquareText, FiEdit2 as Pencil,
+  FiSave as Save, FiSearch as Search, FiShare2 as Share2, FiShield as Shield,
+  FiThumbsDown as ThumbsDown, FiThumbsUp as ThumbsUp, FiTag as Ticket, FiTrash2 as Trash2,
+  FiUsers as Users, FiUserCheck as UsersRound, FiX as X, FiMessageCircle as MessageCircle,
+  FiChevronDown as ChevronDown, FiChevronLeft as ChevronLeft, FiChevronRight as ChevronRight,
+  FiClock, FiPhone, FiInfo, FiFileText, FiMic,
+} from 'react-icons/fi';
 import { getEvent, updateEvent, deleteInvitation, getVoiceMessages, deleteVoiceMessage,
   sendInvitationSms, sendBulkSms, getBulkSmsProgress, getSmsLogs, retrySms as apiRetrySms,
   listUsersDropdown, getThankYouInfo, saveThankYouTemplate, sendThankYouSms, sendThankYouBulkSms,
@@ -24,6 +29,8 @@ import ConfirmModal from '../components/ConfirmModal';
 import '../styles/events.css';
 import '../styles/voice-recorder.css';
 import '../styles/sms.css';
+import '../styles/ui-green.css';
+import '../styles/events-green.css';
 
 const EVENT_TYPES = [
   'Wedding', 'Kitchen Party', 'Birthday', 'Sendoff',
@@ -45,6 +52,24 @@ function formatDateTime(raw) {
   if (!raw) return '—';
   return new Date(raw).toLocaleString('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+/** Upcoming / Today / Past, from the event's own date. No date → no status. */
+function eventStatus(raw) {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = day(d) - day(new Date());
+  if (diff === 0) return { key: 'today', label: 'Today' };
+  return diff > 0 ? { key: 'upcoming', label: 'Upcoming' } : { key: 'past', label: 'Past' };
+}
+
+/** Scroll a section into view — after the next paint, so a just-opened section has a size. */
+function jumpTo(id) {
+  requestAnimationFrame(() => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
 
@@ -676,7 +701,7 @@ export default function EventDetailPage() {
 
   /* ── Loading / error states ── */
   if (loading) return (
-    <div className="events-page page-enter">
+    <div className="events-page ui-green ed-page page-enter">
       <div className="events-container">
         <div className="events-loading"><div className="ev-spinner" /> Loading…</div>
       </div>
@@ -684,7 +709,7 @@ export default function EventDetailPage() {
   );
 
   if (error) return (
-    <div className="events-page page-enter">
+    <div className="events-page ui-green ed-page page-enter">
       <div className="events-container">
         <p className="ef-error">{error}</p>
         <button className="btn-outline" onClick={() => navigate('/events')}>Back to Events</button>
@@ -740,7 +765,7 @@ export default function EventDetailPage() {
   const assignedValue    = form.assigned_to == null ? '' : String(form.assigned_to);
 
   return (
-    <div className="events-page page-enter">
+    <div className="events-page ui-green ed-page page-enter">
       <div className="events-container">
 
         {/* ── Breadcrumb ── */}
@@ -748,10 +773,17 @@ export default function EventDetailPage() {
           <ArrowLeft size={16} /> Events
         </button>
 
+        <section className="g-panel ed-hero" aria-label="Event overview">
         {/* ── Event header ── */}
         <div className="ev-detail-header">
           <div className="ev-detail-title">
-            <span className="events-ornament">— {ev?.event_type} —</span>
+            <div className="ed-chips">
+              {ev?.event_type && <span className="g-chip">{ev.event_type}</span>}
+              {isContribution && <span className="g-chip">Contribution campaign</span>}
+              {eventStatus(ev?.event_date) && (
+                <span className={`g-chip g-chip--${eventStatus(ev.event_date).key}`}>{eventStatus(ev.event_date).label}</span>
+              )}
+            </div>
             {editing ? (
               <input
                 className="ev-name-edit"
@@ -780,21 +812,6 @@ export default function EventDetailPage() {
           </div>
         </div>
 
-        {/* ── Stats row ── */}
-        {isContribution ? (
-          <div className="ev-stats-row">
-            <div className="ev-mini-stat"><Users size={18}/><span>{invs.length}</span><label>Total Cards</label></div>
-          </div>
-        ) : (
-          <div className="ev-stats-row">
-            <div className="ev-mini-stat"><Users size={18}/><span>{stats.total ?? 0}</span><label>Invited</label></div>
-            <div className="ev-mini-stat ev-mini--green"><CircleCheck size={18}/><span>{stats.checked_in ?? 0}</span><label>Checked In</label></div>
-            <div className="ev-mini-stat"><Hourglass size={18}/><span>{stats.pending ?? 0}</span><label>Pending</label></div>
-            <div className="ev-mini-stat ev-mini--green"><ThumbsUp size={18}/><span>{rsvp.attending ?? 0}</span><label>RSVP Yes</label></div>
-            <div className="ev-mini-stat ev-mini--red"><ThumbsDown size={18}/><span>{rsvp.declined ?? 0}</span><label>RSVP No</label></div>
-          </div>
-        )}
-
         {/* ── Compact summary + View All Details (UI only — nothing is fetched or saved) ── */}
         <div className="ev-summary-bar">
           <p className="ev-summary">
@@ -816,7 +833,52 @@ export default function EventDetailPage() {
           )}
         </div>
 
-        <div id="ev-all-details" hidden={!showDetails}>
+        {/* ── Stats row ── */}
+        {isContribution ? (
+          <div className="ev-stats-row">
+            <div className="ev-mini-stat"><Users size={18}/><span>{invs.length}</span><label>Total Cards</label></div>
+          </div>
+        ) : (
+          <div className="ev-stats-row">
+            <div className="ev-mini-stat"><Users size={18}/><span>{stats.total ?? 0}</span><label>Invited</label></div>
+            <div className="ev-mini-stat ev-mini--green"><CircleCheck size={18}/><span>{stats.checked_in ?? 0}</span><label>Checked In</label></div>
+            <div className="ev-mini-stat"><Hourglass size={18}/><span>{stats.pending ?? 0}</span><label>Pending</label></div>
+            <div className="ev-mini-stat ev-mini--green"><ThumbsUp size={18}/><span>{rsvp.attending ?? 0}</span><label>RSVP Yes</label></div>
+            <div className="ev-mini-stat ev-mini--red"><ThumbsDown size={18}/><span>{rsvp.declined ?? 0}</span><label>RSVP No</label></div>
+          </div>
+        )}
+
+        </section>
+
+        {/* ── Jump to a section — every section stays on the page, nothing is hidden or reloaded ── */}
+        <nav className="ed-sections" aria-label="Event sections">
+          <button type="button" className="ed-section-btn" onClick={() => { setDetailsOpen(true); jumpTo('ev-all-details'); }}>
+            <FiInfo aria-hidden="true" /> Details
+          </button>
+          <button type="button" className="ed-section-btn" onClick={() => jumpTo('ed-guests')}>
+            <Users aria-hidden="true" /> {isContribution ? 'Cards' : 'Guests'} ({invs.length})
+          </button>
+          {canSendSms && !isContribution && (
+            <button type="button" className="ed-section-btn" onClick={() => jumpTo('ed-whatsapp')}>
+              <MessageCircle aria-hidden="true" /> WhatsApp
+            </button>
+          )}
+          {!isContribution && canSendSms && (
+            <button type="button" className="ed-section-btn" onClick={() => jumpTo('ed-thankyou')}>
+              <Heart aria-hidden="true" /> Thank You
+            </button>
+          )}
+          {!isContribution && (
+            <button type="button" className="ed-section-btn" onClick={() => jumpTo('ed-voice')}>
+              <FiMic aria-hidden="true" /> Voice ({voiceMsgs.length})
+            </button>
+          )}
+          <button type="button" className="ed-section-btn" onClick={() => jumpTo('ed-smslogs')}>
+            <FiFileText aria-hidden="true" /> SMS Logs
+          </button>
+        </nav>
+
+        <div id="ev-all-details" className="ed-block" hidden={!showDetails}>
         {/* ── Invitation analytics — Single / Double from the existing card_type ── */}
         {!isContribution && analytics && (
           <div className="ev-analytics">
@@ -952,7 +1014,7 @@ export default function EventDetailPage() {
               ) : (
                 <>
                   {ev?.event_date && <div className="ev-info-row"><Calendar size={15}/><span>{formatDate(ev.event_date)}</span></div>}
-                  {!isContribution && ev?.event_time && <div className="ev-info-row"><span style={{width:15,textAlign:'center'}}>🕒</span><span>{ev.event_time}</span></div>}
+                  {!isContribution && ev?.event_time && <div className="ev-info-row"><FiClock size={15}/><span>{ev.event_time}</span></div>}
                   {!isContribution && ev?.venue && <div className="ev-info-row"><MapPin size={15}/><span>{ev.venue}</span></div>}
                   {!isContribution && ev?.maps_link && (
                     <div className="ev-info-row">
@@ -962,7 +1024,7 @@ export default function EventDetailPage() {
                   )}
                   {ev?.contact_phone && (
                     <div className="ev-info-row">
-                      <span style={{width:15,textAlign:'center'}}>📞</span>
+                      <FiPhone size={15}/>
                       <a href={`tel:${ev.contact_phone}`} className="ev-maps-link">{ev.contact_name || ev.contact_phone}</a>
                     </div>
                   )}
@@ -1042,7 +1104,7 @@ export default function EventDetailPage() {
 
         {/* ── Post-event thank-you SMS — managers/admins, invitation events ── */}
         {!isContribution && canSendSms && (
-          <div className="ev-inv-section ty-section" style={{ marginTop: '1.5rem' }}>
+          <div className="ev-inv-section ty-section ed-block" id="ed-thankyou">
             <div className="ev-inv-head">
               <h2><Heart size={17} /> Post-Event Thank You</h2>
               <button
@@ -1205,18 +1267,20 @@ export default function EventDetailPage() {
 
         {/* ── WhatsApp (separate channel, separate provider, separate logs) ── */}
         {canSendSms && !isContribution && (
-          <WhatsAppPanel
-            refreshKey={waRefresh}
-            eventId={id}
-            selectedIds={selectedIds}
-            onClearSelection={() => setSelectedIds([])}
-          />
+          <div className="ed-block" id="ed-whatsapp">
+            <WhatsAppPanel
+              refreshKey={waRefresh}
+              eventId={id}
+              selectedIds={selectedIds}
+              onClearSelection={() => setSelectedIds([])}
+            />
+          </div>
         )}
 
         {/* ── Invitations section ── */}
-        <div className="ev-inv-section" ref={invSectionRef}>
+        <div className="ev-inv-section ed-block" id="ed-guests" ref={invSectionRef}>
           <div className="ev-inv-head">
-            <h2>Invitations ({invs.length})</h2>
+            <h2><Users size={17} aria-hidden="true" /> Invitations ({invs.length})</h2>
             <div className="ev-inv-toolbar">
               {/* View toggle — not applicable to Contribution Campaigns (one table format) */}
               {!isContribution && (
@@ -1254,7 +1318,7 @@ export default function EventDetailPage() {
                   <div className="sms-progress-done">
                     <span>SMS blast {bulkJob.cancelled ? 'cancelled' : 'complete'} — <strong>{bulkJob.sent}</strong> sent, <strong>{bulkJob.failed}</strong> failed{bulkJob.cancelled ? <>, <strong>{bulkJob.not_processed || 0}</strong> not sent</> : null}.</span>
                     <button type="button" className="bs-inline-link" onClick={() => setSmsModalOpen(true)}>View results</button>
-                    <button className="sms-progress-close" onClick={() => { setBulkJob(null); setSmsModalOpen(false); }}>✕</button>
+                    <button className="sms-progress-close" onClick={() => { setBulkJob(null); setSmsModalOpen(false); }} aria-label="Dismiss"><X size={14} /></button>
                   </div>
                 ) : (
                   <div className="sms-progress-running">
@@ -1454,9 +1518,9 @@ export default function EventDetailPage() {
 
         {/* ── Voice Messages section — Invitation Events only ── */}
         {!isContribution && (
-        <div className="ev-inv-section" style={{ marginTop: '1.5rem' }}>
+        <div className="ev-inv-section ed-block" id="ed-voice">
           <div className="ev-inv-head">
-            <h2>Ujumbe wa Sauti ({voiceMsgs.length})</h2>
+            <h2><FiMic size={17} aria-hidden="true" /> Ujumbe wa Sauti ({voiceMsgs.length})</h2>
             <span className="section-head-actions">
               {voiceMsgs.length > 0 && (
                 <button type="button" className="btn-outline section-toggle" aria-expanded={voiceOpen} aria-controls="voice-list"
@@ -1517,9 +1581,9 @@ export default function EventDetailPage() {
         )}
 
         {/* ── SMS Logs section ── */}
-        <div className="ev-inv-section" style={{ marginTop: '1.5rem' }}>
+        <div className="ev-inv-section ed-block" id="ed-smslogs">
           <div className="ev-inv-head">
-            <h2>SMS Logs</h2>
+            <h2><FiFileText size={17} aria-hidden="true" /> SMS Logs</h2>
             <span className="section-head-actions">
               {showLogs && (
                 <button type="button" className="btn-outline" onClick={loadSmsLogs} disabled={loadingLogs} style={{ fontSize: '0.78rem', padding: '0.45rem 0.9rem' }}>

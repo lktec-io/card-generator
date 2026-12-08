@@ -1,0 +1,333 @@
+/* ── App sidebar (Navbar.jsx) ─────────────────────────────────────────────
+   Desktop (≥1024px): fixed glass sidebar, page content offset to its right.
+   Below that: a slim top bar with a menu button and a slide-in drawer.
+
+   The drawer and overlay are NOT inside an element with backdrop-filter or
+   transform: either would become their containing block and break
+   position: fixed (see the history in components.css). */
+
+:root {
+  --sb-width: 252px;
+  --sb-topbar: 58px;
+  --sb-accent: #16A36A;
+  --sb-accent-deep: #087A50;
+  --sb-accent-soft: #DDF5E9;
+}
+
+/* Content offset for every page that shows the navigation */
+.sb-root ~ main { padding-left: var(--sb-width); }
+html:has(.sb-root) { scroll-padding-top: 16px; }
+
+/* ── Sidebar panel ───────────────────────────────────────────────────── */
+
+.sb {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 200;
+  width: var(--sb-width);
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 14, 12, 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1.25rem 1.1rem 1rem;
+}
+
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  color: var(--white);
+  text-decoration: none;
+}
+.sb-brand:hover { opacity: 0.9; }
+
+.sb-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--sb-accent), var(--sb-accent-deep));
+  color: #fff;
+  font-size: 1rem;
+  box-shadow: 0 6px 18px rgba(22, 163, 106, 0.30);
+}
+
+.sb-brand-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.sb-brand-text em {
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.sb-close { display: none; }
+
+/* ── Navigation ─────────────────────────────────────────────────────── */
+
+.sb-nav {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0.75rem 1rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.sb-group + .sb-group { margin-top: 1.1rem; }
+
+.sb-group-title {
+  margin: 0 0 0.35rem;
+  padding: 0 0.7rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.sb-group ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+
+.sb-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 42px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.sb-link-icon { font-size: 1.05rem; flex-shrink: 0; transition: color 0.2s ease; }
+
+.sb-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Active: soft green fill, green icon, slim indicator on the leading edge */
+.sb-link.active {
+  color: #fff;
+  font-weight: 600;
+  background: linear-gradient(90deg, rgba(22, 163, 106, 0.22), rgba(22, 163, 106, 0.06));
+}
+.sb-link.active .sb-link-icon { color: #3ccf8e; }
+.sb-link.active::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sb-accent);
+  box-shadow: 0 0 10px rgba(22, 163, 106, 0.6);
+}
+
+.sb-link:focus-visible,
+.sb-logout:focus-visible,
+.sb-toggle:focus-visible,
+.sb-close:focus-visible,
+.sb-brand:focus-visible {
+  outline: 2px solid rgba(22, 163, 106, 0.75);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* ── Footer: signed-in user + logout ────────────────────────────────── */
+
+.sb-foot {
+  padding: 0.85rem 0.75rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sb-user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+
+.sb-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(22, 163, 106, 0.18);
+  color: #7ee2b4;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sb-user-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sb-user-text strong {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+.sb-role svg { font-size: 0.72rem; color: #3ccf8e; }
+
+.sb-logout {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: none;
+  color: rgba(255, 255, 255, 0.62);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-align: left;
+}
+.sb-logout svg { font-size: 1.05rem; }
+.sb-logout:hover { color: #fca5a5; background: rgba(239, 68, 68, 0.10); }
+
+/* ── Mobile / tablet top bar (hidden on desktop) ─────────────────────── */
+
+.sb-topbar { display: none; }
+.sb-overlay { display: none; }
+
+@media (max-width: 1023px) {
+  .sb-root ~ main { padding-left: 0; padding-top: var(--sb-topbar); }
+  html:has(.sb-root) { scroll-padding-top: calc(var(--sb-topbar) + 12px); }
+
+  .sb-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 200;
+    height: var(--sb-topbar);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0 0.85rem;
+    background: rgba(10, 14, 12, 0.78);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sb-topbar .sb-brand-mark { width: 30px; height: 30px; border-radius: 9px; font-size: 0.9rem; }
+  .sb-topbar .sb-brand-text { font-size: 0.9rem; }
+  .sb-topbar .sb-brand-text em { display: none; }
+
+  .sb-toggle,
+  .sb-close {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: #fff;
+    font-size: 1.2rem;
+  }
+  .sb-toggle:hover,
+  .sb-close:hover { background: rgba(255, 255, 255, 0.10); }
+
+  /* Drawer: slides in from the left, never takes taps while closed */
+  .sb {
+    z-index: 260;                       /* above the top bar and install prompt, below modals (300) */
+    width: min(300px, 86vw);
+    background: rgba(10, 14, 12, 0.92);
+    box-shadow: 16px 0 48px rgba(0, 0, 0, 0.5);
+    transform: translateX(-104%);
+    visibility: hidden;
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.32s;
+  }
+  .sb.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  .sb-overlay {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 255;
+    background: rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+  }
+  .sb-overlay.is-open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s ease, visibility 0s linear 0s;
+  }
+
+  .sb-link, .sb-logout { min-height: 46px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb, .sb.is-open, .sb-overlay, .sb-overlay.is-open { transition: none; }
+}
