@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   MdUploadFile, MdTableRows, MdCheckCircle, MdError,
-  MdDelete, MdArrowForward, MdDownload, MdArrowBack,
+  MdDelete, MdArrowForward, MdDownload,
 } from 'react-icons/md';
 import { listEvents, bulkImport } from '../utils/api';
 import { useToast } from '../context/ToastContext';
@@ -64,16 +64,10 @@ export default function ImportPage() {
   //   'guests' — the original: create invitation records from a list (no cards)
   //   'cards'  — bulk card generation: records AND a rendered card for each guest
   // They share nothing but this switch, so the original flow below is unchanged.
-  // Opened from inside an event: /import?event=<id>[&mode=cards]
-  const [searchParams] = useSearchParams();
-  const fromEventId = searchParams.get('event') || '';
-  const [mode, setMode] = useState(searchParams.get('mode') === 'cards' ? 'cards' : 'guests');
+  const [mode, setMode] = useState('guests');
 
   const [events,    setEvents]    = useState([]);
-  const [eventsLoaded, setEventsLoaded] = useState(false);
   const [eventId,   setEventId]   = useState('');
-  // The event this page was opened from, once confirmed to be one of the user's own events
-  const fromEvent = fromEventId ? events.find((e) => String(e.id) === fromEventId) || null : null;
   const [parsed,    setParsed]    = useState(null);   // { rows, error }
   const [importing, setImporting] = useState(false);
   const [result,    setResult]    = useState(null);   // { created, errors }
@@ -87,13 +81,10 @@ export default function ImportPage() {
       .then(({ data }) => {
         const evs = data.events || [];
         setEvents(evs);
-        // Only preselect an event the server listed for this user — never a bare URL value
-        if (fromEventId && evs.some((e) => String(e.id) === fromEventId)) setEventId(fromEventId);
-        else if (evs.length === 1) setEventId(String(evs[0].id));
+        if (evs.length === 1) setEventId(String(evs[0].id));
       })
-      .catch(() => {})
-      .finally(() => setEventsLoaded(true));
-  }, [fromEventId]);
+      .catch(() => {});
+  }, []);
 
   const handleFile = (file) => {
     if (!file) return;
@@ -170,12 +161,6 @@ export default function ImportPage() {
     <div className="import-page page-enter">
       <div className="import-container">
 
-        {fromEvent && (
-          <Link to={`/events/${fromEvent.id}?tab=guests`} className="import-back">
-            <MdArrowBack size={16} /> Back to {fromEvent.event_name}
-          </Link>
-        )}
-
         {/* ── Header ── */}
         <div className="import-header">
           <div>
@@ -212,10 +197,7 @@ export default function ImportPage() {
           </button>
         </div>
 
-        {/* From an event, wait for the event list so the generator starts on that event */}
-        {mode === 'cards' && (fromEventId && !eventsLoaded
-          ? <p className="import-loading">Loading your events…</p>
-          : <BulkCardGenerator initialEventId={fromEvent ? String(fromEvent.id) : ''} />)}
+        {mode === 'cards' && <BulkCardGenerator />}
 
         {mode === 'guests' && (
         <>
@@ -351,7 +333,7 @@ export default function ImportPage() {
                 Import More
               </button>
               {eventId && (
-                <button className="btn-gold" onClick={() => navigate(`/events/${eventId}?tab=guests`)}>
+                <button className="btn-gold" onClick={() => navigate(`/events/${eventId}`)}>
                   <MdTableRows size={15} /> View Event
                 </button>
               )}

@@ -334,7 +334,7 @@
 }
 
 .user-modal-field select option {
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   color: var(--white);
 }
 

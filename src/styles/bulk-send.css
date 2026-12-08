@@ -35,7 +35,7 @@
   max-height: 90vh;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-top: 3px solid var(--bs-accent);
   border-radius: var(--radius-md, 14px);

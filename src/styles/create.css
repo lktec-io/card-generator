@@ -30,25 +30,7 @@
   min-width: 0;
 }
 .create-event-bar select:focus { outline: none; border-color: rgba(212, 175, 55, 0.50); }
-.create-event-bar select option { background: var(--bg-card); }
-
-/* Shown when the generator was opened from inside an event */
-.create-back-bar {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 0;
-}
-
-.create-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.create-back-link:hover { color: var(--gold-light); }
+.create-event-bar select option { background: #1e1e1e; }
 
 /* ── Create / CardGenerator Page ────────────────────────────────────── */
 

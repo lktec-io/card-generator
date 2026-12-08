@@ -78,41 +78,18 @@ textarea,
 /* ── Design tokens ────────────────────────────────────────────────────── */
 
 :root {
-  /* ── Cardhub palette — "evening reception" ──────────────────────────────
-     Deep plum/aubergine surfaces (never pure black), champagne gold as the
-     single action colour, lavender and blush as quiet secondary accents.
-     Text stays light, so every existing stylesheet keeps its contrast. */
-  --plum-950:      #170d1d;
-  --plum-900:      #1f1128;
-  --plum-850:      #261630;
-  --plum-800:      #2e1b3a;
-  --plum-700:      #3d2650;
-  --plum-600:      #4f3366;
-  --lavender:      #b9a3d6;
-  --lavender-dim:  rgba(185, 163, 214, 0.14);
-  --blush:         #e8b4b8;
-  --blush-dim:     rgba(232, 180, 184, 0.14);
-  --champagne:     #f1e2c4;
-  --ivory:         #fbf6ee;
-
-  --bg:            #0f0f0f;            /* public pages (landing, sign-in, invite) keep their own look */
-  --bg-surface:    #241530;
-  --bg-card:       #2b1a38;
-  --bg-elevated:   #2f1d3c;            /* modals, menus, popovers */
-  --surface-1:     rgba(255, 246, 236, 0.045);
-  --surface-2:     rgba(255, 246, 236, 0.075);
-  --border-soft:   rgba(241, 226, 196, 0.12);
-  --border-strong: rgba(241, 226, 196, 0.22);
-
+  --bg:            #0f0f0f;
+  --bg-surface:    #181818;
+  --bg-card:       #1e1e1e;
   --gold:          #d4af37;
   --gold-light:    #e8cc6e;
   --gold-dark:     #b8941e;
   --gold-dim:      rgba(212, 175, 55, 0.12);
   --gold-glow:     rgba(212, 175, 55, 0.40);
   --white:         #ffffff;
-  --text:          rgba(255, 250, 243, 0.92);
-  --text-muted:    rgba(240, 228, 238, 0.62);
-  --text-faint:    rgba(240, 228, 238, 0.34);
+  --text:          rgba(255, 255, 255, 0.90);
+  --text-muted:    rgba(255, 255, 255, 0.55);
+  --text-faint:    rgba(255, 255, 255, 0.28);
   --success:       #22c55e;
   --success-dim:   rgba(34, 197, 94, 0.12);
   --error:         #ef4444;
@@ -122,8 +99,8 @@ textarea,
   --glass-bg:      rgba(255, 255, 255, 0.05);
   --glass-border:  rgba(212, 175, 55, 0.18);
 
-  --font-main:    'Poppins', 'Segoe UI', system-ui, sans-serif;
-  --font-elegant: 'Poppins', 'Segoe UI', system-ui, sans-serif;   /* headings use weight, not a second family */
+  --font-main:    'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --font-elegant: 'Nunito', 'Segoe UI', system-ui, sans-serif;   /* headings use weight, not a second family */
 
   /* Radius scale — restrained, 8px is the ceiling.
      xs 4px  badges, chips, progress bars
@@ -139,9 +116,9 @@ textarea,
   /* Buttons: compact fintech radius — change it here for every button */
   --radius-btn: var(--radius-sm);   /* buttons and inputs share one step */
 
-  --shadow-sm:   0 2px 12px rgba(12, 4, 16, 0.35);
-  --shadow-md:   0 8px 32px rgba(12, 4, 16, 0.45);
-  --shadow-lg:   0 24px 64px rgba(12, 4, 16, 0.55);
+  --shadow-sm:   0 2px 12px rgba(0, 0, 0, 0.35);
+  --shadow-md:   0 8px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg:   0 24px 64px rgba(0, 0, 0, 0.55);
   --shadow-gold: 0 8px 40px rgba(212, 175, 55, 0.30);
 
   --transition: all 0.3s ease;

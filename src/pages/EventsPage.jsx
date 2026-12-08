@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   MdAdd, MdEvent, MdClose, MdCalendarToday,
   MdLocationOn, MdPeople, MdCheckCircle, MdArrowForward, MdDelete,
@@ -109,9 +109,7 @@ function formatDate(raw) {
 export default function EventsPage() {
   const [events,     setEvents]     = useState([]);
   const [loading,    setLoading]    = useState(true);
-  const [searchParams, setSearchParams] = useSearchParams();
-  // "Create Event" from the dashboard lands here with ?new=1 and opens the form
-  const [showForm,   setShowForm]   = useState(() => searchParams.get('new') === '1');
+  const [showForm,   setShowForm]   = useState(false);
   const [viewMode,   setViewMode]   = useState(() => localStorage.getItem('eventsView') || 'grid');
 
   const switchView = (v) => { setViewMode(v); localStorage.setItem('eventsView', v); };
@@ -123,14 +121,6 @@ export default function EventsPage() {
   // Each event expands on its own; nothing is expanded by default.
   const [openIds,    setOpenIds]    = useState(() => new Set());
   const navigate = useNavigate();
-
-  // Drop the ?new=1 flag once used, so a refresh or Back does not reopen the form
-  useEffect(() => {
-    if (searchParams.get('new') !== '1') return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('new');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
 
   const toggleDetails = (e, id) => {
     e.stopPropagation();                         // never opens the event page
@@ -199,8 +189,8 @@ export default function EventsPage() {
         <div className="events-header">
           <div>
             <span className="events-ornament">— Cardhub Events —</span>
-            <h1>My Events</h1>
-            <p>Open an event to manage its guests, cards, sharing and check-in</p>
+            <h1>Events</h1>
+            <p>Manage weddings, parties, conferences & more</p>
           </div>
           <div className="events-header-right">
             <div className="view-toggle">

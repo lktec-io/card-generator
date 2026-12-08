@@ -331,7 +331,7 @@
   top: 0;
   text-align: left;
   padding: 0.55rem 0.75rem;
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   color: var(--text-muted);
   font-weight: 600;
   font-size: 0.72rem;

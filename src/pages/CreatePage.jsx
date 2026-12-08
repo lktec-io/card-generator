@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { FiArrowLeft } from 'react-icons/fi';
+import { useSearchParams } from 'react-router-dom';
 import CardGenerator from '../components/CardGenerator';
 import { listEvents } from '../utils/api';
 import '../styles/create.css';
@@ -87,16 +86,5 @@ export default function CreatePage() {
     );
   }
 
-  return (
-    <>
-      {preselectedId && selectedEvent?.id === preselectedId && (
-        <div className="create-back-bar">
-          <Link to={`/events/${selectedEvent.id}?tab=cards`} className="create-back-link">
-            <FiArrowLeft size={16} aria-hidden="true" /> Back to {selectedEvent.event_name}
-          </Link>
-        </div>
-      )}
-      <CardGenerator event={selectedEvent} />
-    </>
-  );
+  return <CardGenerator event={selectedEvent} />;
 }

@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import {
-  FiArrowRight, FiBarChart2, FiCalendar, FiCheckCircle, FiClock, FiHeart, FiMapPin,
-  FiPlus, FiShield, FiUserCheck, FiUsers, FiXCircle, FiMail,
-} from 'react-icons/fi';
+  MdAddPhotoAlternate, MdQrCodeScanner, MdEvent, MdPeople, MdCheckCircle,
+  MdHourglassEmpty, MdCancel, MdSchedule, MdArrowForward, MdHistory,
+} from 'react-icons/md';
 import { getGlobalStats, listEvents } from '../utils/api';
-import { getRole, getUserName } from '../utils/auth';
+import { isAdmin } from '../utils/auth';
 import { SmsBalanceCard } from '../components/SmsBalance';
 import '../styles/dashboard.css';
 
@@ -14,7 +14,7 @@ import '../styles/dashboard.css';
 const plainNumber   = new Intl.NumberFormat('en-US');
 const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 
-// 1,284 · 12.9K — and '—' while a value is unavailable (never a made-up zero)
+// 1,284 · 12.9K — and '—' while a value is unavailable
 function fmt(value) {
   if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
@@ -22,35 +22,150 @@ function fmt(value) {
   return Math.abs(n) >= 10000 ? compactNumber.format(n) : plainNumber.format(n);
 }
 
+function percentOf(part, whole) {
+  return whole > 0 ? Math.round((part / whole) * 100) : 0;
+}
+
 function formatDate(raw) {
-  if (!raw) return '';
-  const d = new Date(raw);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  if (!raw) return '—';
+  return new Date(raw).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function formatTime(raw) {
-  if (!raw) return '';
-  return new Date(raw).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (!raw) return '—';
+  return new Date(raw).toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+  });
 }
 
-/** Upcoming / Today / Past from the event's own date — the same rule as the events page */
-function eventStatus(raw) {
-  if (!raw) return null;
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return null;
-  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(d) - day(new Date())) / 86400000);
-  if (diff === 0) return { key: 'today', label: 'Today', tone: 'gold' };
-  if (diff > 0)   return { key: 'upcoming', label: diff === 1 ? 'Tomorrow' : `In ${diff} days`, tone: 'lavender' };
-  return { key: 'past', label: 'Past', tone: 'muted' };
+/* ── Building blocks ─────────────────────────────────────────────────── */
+
+function Kpi({ icon, label, value }) {
+  return (
+    <div className="dash-kpi">
+      <p className="dash-kpi-label">
+        <span className="dash-kpi-icon" aria-hidden="true">{icon}</span>
+        <span className="dash-kpi-label-text">{label}</span>
+      </p>
+      <p className="dash-kpi-value">{fmt(value)}</p>
+    </div>
+  );
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+function Meter({ value, label, small = false }) {
+  const pct = Math.max(0, Math.min(100, Number(value) || 0));
+  return (
+    <div
+      className={`dash-meter${small ? ' dash-meter--sm' : ''}`}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      aria-label={label}
+    >
+      <div className="dash-meter-fill" style={{ width: `${pct}%` }} />
+    </div>
+  );
 }
+
+const EVENT_TYPE_COLORS = {
+  'Wedding': '#d4af37', 'Birthday': '#a78bfa', 'Kitchen Party': '#fb923c',
+  'Sendoff': '#34d399', 'Graduation': '#60a5fa', 'Conference': '#f87171',
+  'Church Event': '#fbbf24', 'Corporate Event': '#94a3b8',
+};
+
+function EventType({ type }) {
+  if (!type) return null;
+  return (
+    <span className="dash-event-type">
+      <i style={{ background: EVENT_TYPE_COLORS[type] || '#94a3b8' }} aria-hidden="true" />
+      {type}
+    </span>
+  );
+}
+
+// Fixed order: good → neutral → bad. The neutral gray sits between green and red because
+// those two are hard to tell apart side by side for red-green colour-blind readers.
+// Each status pairs its colour with an icon and a text label, never colour alone.
+const RSVP_STATUSES = [
+  { key: 'attending', label: 'Attending',      color: '#16a34a', Icon: MdCheckCircle },
+  { key: 'awaiting',  label: 'Awaiting reply', color: '#6b7280', Icon: MdSchedule },
+  { key: 'declined',  label: 'Declined',       color: '#ef4444', Icon: MdCancel },
+];
+
+function RsvpBreakdown({ attending, declined, awaiting }) {
+  const [active, setActive] = useState(null);
+  const counts = { attending, declined, awaiting };
+  const total  = attending + declined + awaiting;
+
+  let start = 0;
+  const rows = RSVP_STATUSES.map((status) => {
+    const value = counts[status.key];
+    const pct   = total > 0 ? (value / total) * 100 : 0;
+    const row   = { ...status, value, pct, start };
+    start += pct;
+    return row;
+  });
+  const shown = rows.filter((r) => r.value > 0);
+  const tip   = shown.find((r) => r.key === active);
+
+  const hover = (row) => (row.value > 0
+    ? { onMouseEnter: () => setActive(row.key), onMouseLeave: () => setActive(null) }
+    : {});
+
+  return (
+    <>
+      <div className="dash-rsvp-bar-wrap">
+        {tip && (
+          <div
+            className="dash-tooltip"
+            style={{ left: `${Math.min(85, Math.max(15, tip.start + tip.pct / 2))}%` }}
+          >
+            <strong>{fmt(tip.value)}</strong>
+            <span>
+              <i className="dash-tooltip-key" style={{ background: tip.color }} aria-hidden="true" />
+              {tip.label} · {Math.round(tip.pct)}%
+            </span>
+          </div>
+        )}
+        <div className="dash-rsvp-bar" role="group" aria-label="RSVP responses by status">
+          {shown.length === 0 ? (
+            <div className="dash-rsvp-track" />
+          ) : shown.map((r) => (
+            <div
+              key={r.key}
+              className={`dash-rsvp-seg${active && active !== r.key ? ' is-dim' : ''}`}
+              style={{ flexGrow: r.value, '--seg-color': r.color }}
+              tabIndex={0}
+              role="img"
+              aria-label={`${r.label}: ${plainNumber.format(r.value)} (${Math.round(r.pct)}%)`}
+              onFocus={() => setActive(r.key)}
+              onBlur={() => setActive(null)}
+              {...hover(r)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <ul className="dash-rsvp-legend">
+        {rows.map((r) => (
+          <li
+            key={r.key}
+            className={`dash-rsvp-legend-row${active === r.key ? ' is-active' : ''}`}
+            {...hover(r)}
+          >
+            <r.Icon className="dash-rsvp-legend-icon" style={{ color: r.color }} aria-hidden="true" />
+            <span className="dash-rsvp-legend-label">{r.label}</span>
+            <span className="dash-rsvp-legend-val">{fmt(r.value)}</span>
+            <span className="dash-rsvp-legend-share">{total > 0 ? `${Math.round(r.pct)}%` : '—'}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/* ── Load errors ─────────────────────────────────────────────────────── */
 
 function loadFailure(err, what) {
   const status = err?.response?.status;
@@ -60,47 +175,29 @@ function loadFailure(err, what) {
   return err.response.data?.message || `Could not load ${what}.`;
 }
 
-/* ── Building blocks ─────────────────────────────────────────────────── */
-
-function Stat({ icon: Icon, label, value, hint, tone }) {
-  return (
-    <div className={`dash-stat dash-stat--${tone}`}>
-      <span className="dash-stat-icon" aria-hidden="true"><Icon size={18} /></span>
-      <p className="dash-stat-label">{label}</p>
-      <p className="dash-stat-value">{fmt(value)}</p>
-      {hint && <p className="dash-stat-hint">{hint}</p>}
-    </div>
-  );
-}
-
 function LoadError({ message, onRetry }) {
   return (
-    <div className="ui-alert ui-alert--error dash-error" role="alert">
-      <FiXCircle size={16} />
+    <div className="dash-error" role="alert">
       <span>{message}</span>
-      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={onRetry}>Try again</button>
+      <button type="button" className="dash-retry" onClick={onRetry}>Try again</button>
     </div>
   );
 }
 
-/* ── Page ────────────────────────────────────────────────────────────── */
+/* ── Page component ──────────────────────────────────────────────────── */
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
-  const role       = getRole();
-  const isPlatform = role === 'super_admin';          // platform owner: no event operations (route guards agree)
-  const firstName  = String(getUserName() || '').trim().split(/\s+/)[0];
-
-  const [stats,          setStats]          = useState(null);
+  const [stats,         setStats]         = useState(null);
   const [recentCheckins, setRecentCheckins] = useState([]);
-  const [recentRSVP,     setRecentRSVP]     = useState([]);
-  const [events,         setEvents]         = useState([]);
-  const [eventTotal,     setEventTotal]     = useState(0);
-  const [loading,        setLoading]        = useState(true);
-  // Each source fails on its own: failed stats are never shown as zeros
-  const [statsError,     setStatsError]     = useState('');
-  const [eventsError,    setEventsError]    = useState('');
-  const [reloadKey,      setReloadKey]      = useState(0);
+  const [recentRSVP,    setRecentRSVP]    = useState([]);
+  const [events,        setEvents]        = useState([]);
+  const [loading,       setLoading]       = useState(true);
+  // Each source fails on its own: a slow or failed events list must not hide
+  // the stats, and failed stats must never be shown as zeros.
+  const [statsError,    setStatsError]    = useState('');
+  const [eventsError,   setEventsError]   = useState('');
+  const [reloadKey,     setReloadKey]     = useState(0);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let alive = true;
@@ -116,10 +213,8 @@ export default function DashboardPage() {
         setStatsError(loadFailure(s.reason, 'dashboard figures'));
       }
       if (e.status === 'fulfilled') {
-        const list = e.value.data?.events || [];
         setEventsError('');
-        setEventTotal(list.length);
-        setEvents(list.slice(0, 6));
+        setEvents(e.value.data?.events?.slice(0, 5) || []);
       } else {
         setEvents([]);
         setEventsError(loadFailure(e.reason, 'recent events'));
@@ -131,195 +226,215 @@ export default function DashboardPage() {
 
   const retry = () => { setLoading(true); setReloadKey((k) => k + 1); };
 
-  const attendanceRate = stats?.attendance_rate;
-  const actions = isPlatform
-    ? [
-        { to: '/users',   icon: FiUserCheck, label: 'Users & Roles', sub: 'Accounts and permissions' },
-        { to: '/admin',   icon: FiShield,    label: 'Admin Panel',   sub: 'Platform overview' },
-        { to: '/history', icon: FiBarChart2, label: 'View Reports',  sub: 'Check-in activity' },
-      ]
-    : [
-        { to: '/events?new=1', icon: FiPlus,      label: 'Create Event',   sub: 'Start a new celebration', primary: true },
-        { to: '/events',       icon: FiCalendar,  label: 'Manage Events',  sub: 'Guests, cards and sharing' },
-        { to: '/contacts',     icon: FiUsers,     label: 'Guest Contacts', sub: 'Everyone you have invited' },
-        { to: '/history',      icon: FiBarChart2, label: 'View Reports',   sub: 'Check-in activity' },
-      ];
+  const attendanceRate = stats?.attendance_rate ?? 0;
+  const rsvpTotal = (stats?.rsvp_attending ?? 0) + (stats?.rsvp_declined ?? 0);
+  const rsvpPending = Math.max(0, (stats?.total_invitations ?? 0) - rsvpTotal);
 
   return (
-    <div className="ui-page dash-page page-enter">
+    <div className="dashboard-page page-enter">
 
-      {/* ── A. Welcome ── */}
-      <header className="dash-welcome">
-        <div className="dash-welcome-text">
-          <span className="ui-eyebrow">{greeting()}</span>
-          <h1>{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</h1>
-          <p>{isPlatform
-            ? 'A view of activity across the whole platform.'
-            : 'Manage your invitations and events from one place.'}</p>
+      {/* ── Header ── */}
+      <header className="dash-header">
+        <div className="dash-header-text">
+          <span className="dash-ornament">— Cardhub Events —</span>
+          <h1>Dashboard</h1>
+          <p>Live overview across all events</p>
         </div>
-        {!isPlatform && (
-          <button type="button" className="ui-btn ui-btn--primary dash-welcome-cta" onClick={() => navigate('/events?new=1')}>
-            <FiPlus size={18} /> Create Event
+        <div className="dash-header-actions">
+          <button className="btn-gold" onClick={() => navigate('/events')}>
+            <MdEvent size={16} /> New Event
           </button>
-        )}
+          <button className="btn-outline" onClick={() => navigate('/create')}>
+            <MdAddPhotoAlternate size={16} /> Create Cards
+          </button>
+        </div>
       </header>
 
-      {/* Live Beem SMS credits — shown only to users with that permission; never blocks the page */}
+      {/* Live Beem SMS credits — hidden for users without the permission; never blocks the dashboard */}
       <SmsBalanceCard />
 
       {loading ? (
-        <div className="ui-loading"><span className="ui-spinner" aria-hidden="true" /> Loading your dashboard…</div>
+        <div className="dash-loading">
+          <div className="dash-loading-spinner" />
+          Loading…
+        </div>
       ) : (
         <>
           {statsError && <LoadError message={statsError} onRetry={retry} />}
 
-          {/* ── B. Key statistics ── */}
-          {stats && (
-            <section className="dash-stats" aria-label="Key figures">
-              <Stat icon={FiCalendar}    tone="gold"     label="Events"              value={stats.total_events} />
-              <Stat icon={FiMail}        tone="lavender" label="Invitations"         value={stats.total_invitations} />
-              <Stat icon={FiHeart}       tone="blush"    label="Confirmed attendance" value={stats.rsvp_attending}
-                hint={stats.rsvp_declined !== undefined ? `${fmt(stats.rsvp_declined)} declined` : null} />
-              <Stat icon={FiCheckCircle} tone="green"    label="Checked in"          value={stats.checked_in}
-                hint={attendanceRate !== undefined && attendanceRate !== null ? `${attendanceRate}% of invitations` : null} />
-              {isPlatform && stats.total_users !== undefined && (
-                <Stat icon={FiUserCheck} tone="lavender" label="Users" value={stats.total_users} />
+          {/* ── Overview: the headline figure first, then the key counts ── */}
+          {stats && <div className="dash-overview">
+            <section className="dash-card dash-hero" aria-labelledby="dash-attendance-title">
+              <div className="dash-card-head">
+                <h2 id="dash-attendance-title" className="dash-card-title">Attendance rate</h2>
+                <span className="dash-card-hint">Checked in ÷ invitations</span>
+              </div>
+              <p className="dash-hero-value">
+                {attendanceRate}<span className="dash-hero-unit">%</span>
+              </p>
+              <Meter value={attendanceRate} label="Attendance rate" />
+              <div className="dash-hero-meta">
+                <span><strong>{fmt(stats?.checked_in)}</strong> of {fmt(stats?.total_invitations)} checked in</span>
+                <span><strong>{fmt(stats?.pending)}</strong> pending entry</span>
+              </div>
+            </section>
+
+            <section className="dash-kpis" aria-label="Key figures">
+              <Kpi icon={<MdEvent />}          label="Total events"      value={stats?.total_events} />
+              <Kpi icon={<MdPeople />}         label="Total invitations" value={stats?.total_invitations} />
+              <Kpi icon={<MdCheckCircle />}    label="Checked in"        value={stats?.checked_in} />
+              <Kpi icon={<MdHourglassEmpty />} label="Pending entry"     value={stats?.pending} />
+              {isAdmin() && stats?.total_users !== undefined && (
+                <Kpi icon={<MdPeople />} label="Total users" value={stats.total_users} />
+              )}
+              {isAdmin() && stats?.total_campaigns !== undefined && (
+                <Kpi icon={<MdEvent />} label="Campaigns" value={stats.total_campaigns} />
               )}
             </section>
-          )}
+          </div>}
 
-          {/* ── C. Quick actions ── */}
-          <nav className="dash-actions" aria-label="Quick actions">
-            {actions.map((a) => (
-              <Link key={a.to} to={a.to} className={`dash-action${a.primary ? ' dash-action--primary' : ''}`}>
-                <span className="dash-action-icon" aria-hidden="true"><a.icon size={18} /></span>
-                <span className="dash-action-text">
-                  <strong>{a.label}</strong>
-                  <small>{a.sub}</small>
+          {/* ── RSVP breakdown + recent events ── */}
+          <div className="dash-panels">
+            {stats && <section className="dash-card" aria-labelledby="dash-rsvp-title">
+              <div className="dash-card-head">
+                <h2 id="dash-rsvp-title" className="dash-card-title">RSVP responses</h2>
+                <span className="dash-card-hint">
+                  {fmt(rsvpTotal)} of {fmt(stats?.total_invitations)} replied
                 </span>
-                <FiArrowRight size={16} className="dash-action-arrow" aria-hidden="true" />
-              </Link>
-            ))}
-          </nav>
-
-          {/* ── D. Recent events ── */}
-          <section className="dash-section" aria-labelledby="dash-events-title">
-            <div className="ui-card-head">
-              <h2 id="dash-events-title" className="dash-section-title">
-                {isPlatform ? 'Latest events on the platform' : 'Your recent events'}
-              </h2>
-              {!isPlatform && eventTotal > events.length && (
-                <Link to="/events" className="ui-link">All {eventTotal} events <FiArrowRight size={14} /></Link>
-              )}
-            </div>
-
-            {eventsError ? (
-              <LoadError message={eventsError} onRetry={retry} />
-            ) : events.length === 0 ? (
-              /* ── E. Empty state ── */
-              <div className="ui-card ui-empty dash-empty">
-                <div className="ui-empty-icon"><FiCalendar size={26} /></div>
-                <h3>Your next celebration starts here.</h3>
-                <p>{isPlatform
-                  ? 'No events have been created on the platform yet.'
-                  : 'Create your first event and start managing invitations.'}</p>
-                {!isPlatform && (
-                  <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate('/events?new=1')}>
-                    <FiPlus size={16} /> Create Event
-                  </button>
-                )}
               </div>
-            ) : (
-              <ul className="dash-events">
-                {events.map((ev) => {
-                  const status   = eventStatus(ev.event_date);
-                  const invited  = Number(ev.total_invitations ?? 0);
-                  const campaign = ev.event_mode === 'contribution';
-                  return (
-                    <li key={ev.id} className="ui-card dash-event">
-                      <div className="dash-event-top">
-                        <span className="dash-event-type">{campaign ? 'Contribution campaign' : (ev.event_type || 'Event')}</span>
-                        {status && <span className={`ui-badge ui-badge--${status.tone}`}>{status.label}</span>}
-                      </div>
-                      <h3 className="dash-event-name">{ev.event_name}</h3>
-                      <ul className="dash-event-meta">
-                        {ev.event_date && <li><FiCalendar size={13} aria-hidden="true" /> {formatDate(ev.event_date)}</li>}
-                        {ev.venue && <li><FiMapPin size={13} aria-hidden="true" /> {ev.venue}</li>}
-                        <li><FiUsers size={13} aria-hidden="true" /> {fmt(invited)} {invited === 1 ? 'guest' : 'guests'}
-                          {!campaign && Number(ev.rsvp_attending) > 0 && <> · {fmt(ev.rsvp_attending)} confirmed</>}
-                        </li>
-                      </ul>
-                      {!isPlatform && (
-                        <Link to={`/events/${ev.id}`} className="ui-btn ui-btn--secondary dash-event-cta">
-                          Manage Event <FiArrowRight size={15} />
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+              <RsvpBreakdown
+                attending={stats?.rsvp_attending ?? 0}
+                declined={stats?.rsvp_declined ?? 0}
+                awaiting={rsvpPending}
+              />
+            </section>}
 
-          {/* ── Latest activity (real check-ins and RSVPs only) ── */}
-          {stats && (recentRSVP.length > 0 || recentCheckins.length > 0) && (
-            <section className="dash-activity" aria-label="Latest activity">
-              <div className="ui-card dash-activity-card">
-                <div className="ui-card-head">
-                  <h2 className="ui-card-title">Latest RSVPs</h2>
+            <section className="dash-card" aria-labelledby="dash-events-title">
+              <div className="dash-card-head">
+                <h2 id="dash-events-title" className="dash-card-title">Recent events</h2>
+                <Link to="/events" className="dash-see-all">See all <MdArrowForward size={14} /></Link>
+              </div>
+              {eventsError ? (
+                <LoadError message={eventsError} onRetry={retry} />
+              ) : events.length === 0 ? (
+                <div className="dash-empty">
+                  <MdEvent size={32} />
+                  <p>No events yet. <button className="dash-link-btn" onClick={() => navigate('/events')}>Create your first event</button></p>
                 </div>
-                {recentRSVP.length === 0 ? (
-                  <p className="dash-empty-line">No RSVP responses yet</p>
-                ) : (
-                  <ul className="dash-activity-list">
-                    {recentRSVP.slice(0, 5).map((r, i) => {
-                      const yes = r.response === 'attending';
-                      return (
-                        <li key={i}>
-                          <span className="dash-activity-main">
-                            <strong>{r.guest_name}</strong>
-                            {r.event_name && <small>{r.event_name}</small>}
-                          </span>
-                          <span className="dash-activity-side">
-                            <span className={`ui-badge ui-badge--${yes ? 'green' : 'red'}`}>
-                              {yes ? <FiCheckCircle size={11} aria-hidden="true" /> : <FiXCircle size={11} aria-hidden="true" />}
-                              {yes ? 'Attending' : 'Declined'}
+              ) : (
+                <ul className="dash-events-list">
+                  {events.map((ev) => {
+                    const invited   = Number(ev.total_invitations ?? 0);
+                    const checkedIn = Number(ev.checked_in ?? 0);
+                    return (
+                      <li key={ev.id}>
+                        <Link to={`/events/${ev.id}`} className="dash-event-row">
+                          <div className="dash-event-main">
+                            <p className="dash-event-name">{ev.event_name}</p>
+                            <div className="dash-event-meta">
+                              <EventType type={ev.event_type} />
+                              {ev.event_date && <span>{formatDate(ev.event_date)}</span>}
+                              {ev.venue && <span className="dash-event-venue">{ev.venue}</span>}
+                            </div>
+                          </div>
+                          <div className="dash-event-figures">
+                            <span className="dash-event-count">
+                              <strong>{fmt(checkedIn)}</strong> of {fmt(invited)} in
                             </span>
-                            <small>{formatTime(r.created_at)}</small>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-
-              <div className="ui-card dash-activity-card">
-                <div className="ui-card-head">
-                  <h2 className="ui-card-title">Latest check-ins</h2>
-                  <Link to="/history" className="ui-link"><FiClock size={13} /> History</Link>
-                </div>
-                {recentCheckins.length === 0 ? (
-                  <p className="dash-empty-line">No check-ins yet</p>
-                ) : (
-                  <ul className="dash-activity-list">
-                    {recentCheckins.slice(0, 5).map((c, i) => (
-                      <li key={i}>
-                        <span className="dash-activity-main">
-                          <strong>{c.guest_name}</strong>
-                          {c.event_name && <small>{c.event_name}</small>}
-                        </span>
-                        <span className="dash-activity-side">
-                          <span className="dash-code">{c.code}</span>
-                          <small>{formatTime(c.used_at)}</small>
-                        </span>
+                            <Meter small value={percentOf(checkedIn, invited)} label={`${ev.event_name} check-in progress`} />
+                          </div>
+                          <MdArrowForward size={16} className="dash-event-arrow" aria-hidden="true" />
+                        </Link>
                       </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
-          )}
+          </div>
+
+          {/* ── Recent activity ── */}
+          {stats && <div className="dash-activity-row">
+
+            <section className="dash-card" aria-labelledby="dash-recent-rsvp-title">
+              <div className="dash-card-head">
+                <h2 id="dash-recent-rsvp-title" className="dash-card-title">Recent RSVPs</h2>
+                <Link to="/history" className="dash-see-all">See all <MdArrowForward size={14} /></Link>
+              </div>
+              {recentRSVP.length === 0 ? (
+                <p className="dash-empty-line">No RSVP responses yet</p>
+              ) : (
+                <ul className="dash-activity-list">
+                  {recentRSVP.map((r, i) => {
+                    const attending = r.response === 'attending';
+                    return (
+                      <li key={i} className="dash-activity-item">
+                        <div className="dash-activity-body">
+                          <strong>{r.guest_name}</strong>
+                          {r.event_name && <span>{r.event_name}</span>}
+                        </div>
+                        <div className="dash-activity-side">
+                          <span className={`dash-status dash-status--${attending ? 'attending' : 'declined'}`}>
+                            {attending ? <MdCheckCircle aria-hidden="true" /> : <MdCancel aria-hidden="true" />}
+                            {attending ? 'Attending' : 'Declined'}
+                          </span>
+                          <span className="dash-activity-time">{formatTime(r.created_at)}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section className="dash-card" aria-labelledby="dash-recent-checkin-title">
+              <div className="dash-card-head">
+                <h2 id="dash-recent-checkin-title" className="dash-card-title">Recent check-ins</h2>
+                <Link to="/history" className="dash-see-all">
+                  <MdHistory size={14} /> History
+                </Link>
+              </div>
+              {recentCheckins.length === 0 ? (
+                <p className="dash-empty-line">No check-ins yet</p>
+              ) : (
+                <ul className="dash-activity-list">
+                  {recentCheckins.map((c, i) => (
+                    <li key={i} className="dash-activity-item">
+                      <div className="dash-activity-body">
+                        <strong>{c.guest_name}</strong>
+                        {c.event_name && <span>{c.event_name}</span>}
+                      </div>
+                      <div className="dash-activity-side">
+                        <span className="dash-code">{c.code}</span>
+                        <span className="dash-activity-time">{formatTime(c.used_at)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+          </div>}
+
+          {/* ── Quick actions ── */}
+          <nav className="dash-quick-actions" aria-label="Quick actions">
+            <button className="dash-quick-btn" onClick={() => navigate('/create')}>
+              <MdAddPhotoAlternate size={18} />
+              <span>Create Invitation</span>
+            </button>
+            <button className="dash-quick-btn" onClick={() => navigate('/verify')}>
+              <MdQrCodeScanner size={18} />
+              <span>Scan &amp; Verify</span>
+            </button>
+            <button className="dash-quick-btn" onClick={() => navigate('/history')}>
+              <MdCheckCircle size={18} />
+              <span>Check-in History</span>
+            </button>
+            <button className="dash-quick-btn" onClick={() => navigate('/events')}>
+              <MdEvent size={18} />
+              <span>Manage Events</span>
+            </button>
+          </nav>
         </>
       )}
     </div>

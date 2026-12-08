@@ -407,7 +407,7 @@ backdrop-filter: blur(6px);
   background: rgba(255, 255, 255, 0.07);
 }
 
-.ef-field select option { background: var(--bg-card); color: var(--white); }
+.ef-field select option { background: #1e1e1e; color: var(--white); }
 
 .ef-error {
   background: var(--error-dim);
@@ -811,7 +811,7 @@ backdrop-filter: blur(4px);
 }
 
 .modal-box {
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   border: 1px solid rgba(212, 175, 55, 0.22);
   border-radius: var(--radius-md);
   width: 100%;
@@ -1086,7 +1086,7 @@ backdrop-filter: blur(4px);
   color: var(--text-muted);
 }
 
-#ev-verifier option { background: var(--bg-card); }
+#ev-verifier option { background: #1e1e1e; }
 
 .event-card-meta .ev-assignee,
 .events-list-meta .ev-assignee { color: var(--text-muted); }

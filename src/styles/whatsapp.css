@@ -273,7 +273,7 @@
   z-index: 1;
   text-align: left;
   padding: 0.5rem 0.7rem;
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   color: var(--text-muted);
   font-size: 0.7rem;
   font-weight: 600;

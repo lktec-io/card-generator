@@ -298,7 +298,7 @@ backdrop-filter: blur(4px);
 }
 
 .modal-box {
-  background: var(--bg-elevated);
+  background: #1a1a1a;
   border: 1px solid rgba(212, 175, 55, 0.22);
   border-radius: var(--radius-md);
   width: 100%;
