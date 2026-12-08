@@ -94,7 +94,7 @@ function describeError(err, fallback, { uploadBytes = 0 } = {}) {
   return `${fallback} Server replied HTTP ${res.status}${body ? `: ${body}` : '.'}`;
 }
 
-export default function BulkCardGenerator() {
+export default function BulkCardGenerator({ initialEventId = '' } = {}) {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -102,7 +102,9 @@ export default function BulkCardGenerator() {
 
   // 1 — event
   const [events,  setEvents]  = useState([]);
-  const [eventId, setEventId] = useState('');
+  // Opened from an event page, the parent passes that event (already confirmed to
+  // be one of the user's own) as the starting choice; it can still be changed here.
+  const [eventId, setEventId] = useState(initialEventId);
 
   // 2/3 — spreadsheet
   const [sheetFile,  setSheetFile]  = useState(null);

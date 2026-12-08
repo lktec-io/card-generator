@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import Navbar                   from './components/Navbar';
+import AppLayout                from './components/layout/AppLayout';
 import InstallPrompt            from './components/InstallPrompt';
 import DashboardPage            from './pages/DashboardPage';
 import CreatePage               from './pages/CreatePage';
@@ -13,6 +13,7 @@ import PublicInvitePage         from './pages/PublicInvitePage';
 import ImportPage               from './pages/ImportPage';
 import UsersPage                from './pages/UsersPage';
 import LandingPage              from './pages/LandingPage';
+import GuestContactsPage        from './pages/GuestContactsPage';
 import { ToastProvider }        from './context/ToastContext';
 import { isLoggedIn, isAdmin, canManage, getRole } from './utils/auth';
 import './styles/global.css';
@@ -50,11 +51,7 @@ function AppShell() {
     || pathname.startsWith('/invite/')
     || pathname.startsWith('/display/');
 
-  return (
-    <>
-      <div className="bg" aria-hidden="true" />
-      {!noNav && <Navbar />}
-      <main>
+  const routes = (
         <Routes>
           {/* Public */}
           <Route path="/"              element={<LandingPage />} />
@@ -77,8 +74,22 @@ function AppShell() {
           <Route path="/events/:id" element={<OperationalRoute><EventDetailPage /></OperationalRoute>} />
           <Route path="/create"     element={<OperationalRoute><CreatePage /></OperationalRoute>} />
           <Route path="/import"     element={<OperationalRoute><ImportPage /></OperationalRoute>} />
+          {/* Every guest across the events this user can open — same scope as /events */}
+          <Route path="/contacts"   element={<OperationalRoute><GuestContactsPage /></OperationalRoute>} />
         </Routes>
-      </main>
+  );
+
+  return (
+    <>
+      {noNav ? (
+        <>
+          {/* public pages keep their original photo background */}
+          <div className="bg" aria-hidden="true" />
+          <main>{routes}</main>
+        </>
+      ) : (
+        <AppLayout>{routes}</AppLayout>
+      )}
       {/* the staff app install prompt is not shown on the public landing page */}
       {pathname !== '/' && <InstallPrompt />}
     </>

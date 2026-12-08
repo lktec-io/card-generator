@@ -27,7 +27,7 @@
 }
 
 .history-filter select:focus { outline: none; border-color: rgba(212, 175, 55, 0.5); }
-.history-filter select option { background: #1e1e1e; }
+.history-filter select option { background: var(--bg-card); }
 
 .history-cards { display: none; list-style: none; }
 

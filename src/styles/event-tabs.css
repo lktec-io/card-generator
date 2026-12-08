@@ -1,0 +1,292 @@
+/* ════════════════════════════════════════════════════════════════
+   EVENT PAGE — section tabs, overview action groups, card-generator
+   chooser, check-in and RSVP summaries. Existing event styles are in
+   events.css and are unchanged.
+   ════════════════════════════════════════════════════════════════ */
+
+.evt-tabs-wrap {
+  position: relative;
+  margin: 0.25rem 0 1.5rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+/* Scrolls sideways on small screens instead of wrapping or overflowing the page */
+.evt-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+
+.evt-tabs::-webkit-scrollbar { display: none; }
+
+.evt-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 0.6rem 1rem;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.evt-tab:hover { color: var(--ivory); background: var(--surface-1); }
+
+.evt-tab.is-active { color: var(--ivory); }
+.evt-tab.is-active svg { color: var(--gold); }
+
+.evt-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gold);
+}
+
+.evt-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.evt-tab:active { transform: none; }
+
+.evt-tab-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #241500;
+  background: var(--gold);
+}
+
+/* ── Overview: actions grouped by purpose ── */
+.evt-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.evt-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-soft);
+}
+
+.evt-group-title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blush);
+  margin: 0 0 0.4rem 0.25rem;
+}
+
+.evt-act {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.evt-act svg { flex-shrink: 0; width: 17px; height: 17px; color: var(--lavender); }
+.evt-act:hover:not(:disabled) { background: var(--surface-2); color: var(--ivory); }
+.evt-act:disabled { opacity: 0.45; cursor: not-allowed; }
+.evt-act:active { transform: none; }
+.evt-act:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* ── Card generator / check-in option cards ── */
+.evt-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.evt-card-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 1.4rem;
+  border-radius: 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-soft);
+}
+
+.evt-card-option--feature {
+  border-color: rgba(212, 175, 55, 0.3);
+  background:
+    radial-gradient(320px 180px at 100% 0%, rgba(212, 175, 55, 0.1), transparent 70%),
+    var(--surface-1);
+}
+
+.evt-card-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--gold-light);
+  background: var(--gold-dim);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.evt-card-option h3 { font-size: 1.05rem; font-weight: 600; color: var(--ivory); }
+.evt-card-option p  { font-size: 0.85rem; line-height: 1.6; color: var(--text-muted); }
+.evt-card-option .ui-btn { margin-top: auto; }
+
+.evt-card-meta { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem !important; }
+
+.evt-steps {
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.evt-steps li {
+  counter-increment: step;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text);
+  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.evt-steps li::before {
+  content: counter(step);
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #241500;
+  background: var(--gold);
+}
+
+.evt-cards-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.evt-cards-foot strong { color: var(--ivory); }
+
+/* ── Summary tiles (check-in, RSVP) ── */
+.evt-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.evt-sum-tile {
+  --tone: var(--text-muted);
+  padding: 0.95rem 1rem;
+  border-radius: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-soft);
+}
+
+.evt-sum-tile span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.evt-sum-tile span svg { color: var(--tone); }
+
+.evt-sum-tile strong {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+
+.evt-sum-tile--green    { --tone: #86efac; border-color: rgba(34, 197, 94, 0.2); }
+.evt-sum-tile--red      { --tone: #fca5a5; border-color: rgba(239, 68, 68, 0.2); }
+.evt-sum-tile--gold     { --tone: var(--gold-light); border-color: rgba(212, 175, 55, 0.25); }
+.evt-sum-tile--lavender { --tone: var(--lavender); border-color: rgba(185, 163, 214, 0.25); }
+
+.evt-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+
+.evt-meter > div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4ade80, var(--gold));
+  transition: width 0.4s ease;
+}
+
+.evt-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.evt-selection-note { align-items: center; margin-bottom: 1rem; }
+.evt-selection-note > span { flex: 1; }
+.evt-selection-note strong { color: var(--ivory); }
+
+@media (max-width: 640px) {
+  .evt-tab { padding: 0.6rem 0.8rem; font-size: 0.82rem; }
+  .evt-groups { grid-template-columns: 1fr; }
+  .evt-cards { grid-template-columns: 1fr; }
+  .evt-card-option { padding: 1.15rem; }
+  .evt-card-option .ui-btn { width: 100%; }
+  .evt-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evt-selection-note { flex-wrap: wrap; }
+}

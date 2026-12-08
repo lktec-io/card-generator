@@ -11,8 +11,8 @@
   --lp-gold-lt:   var(--gold-light, #e8cc6e);
   --lp-gold-dim:  var(--gold-dim, rgba(212, 175, 55, 0.12));
   --lp-bg:        var(--bg, #0f0f0f);
-  --lp-surface:   var(--bg-surface, #181818);
-  --lp-card:      var(--bg-card, #1e1e1e);
+  --lp-surface:   #181818;   /* pinned: the public site keeps its own look, not the app's plum surfaces */
+  --lp-card:      #1e1e1e;
   --lp-line:      rgba(255, 255, 255, 0.08);
   --lp-line-gold: rgba(212, 175, 55, 0.22);
   --lp-text:      var(--text, rgba(255, 255, 255, 0.9));

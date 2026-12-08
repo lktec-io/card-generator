@@ -13,6 +13,7 @@ import '../styles/whatsapp.css';
 
 const STATUS_FILTERS = ['all', 'pending', 'sending', 'accepted', 'sent', 'delivered', 'read', 'failed'];
 const PAGE_SIZE = 25;
+const LOG_COLS = 10;   // columns in the logs table
 // A campaign is watched for at most this long. Beyond it the poll stops and
 // says so, rather than spinning for the life of the tab.
 const POLL_DEADLINE_MS = 15 * 60 * 1000;
@@ -105,6 +106,7 @@ export default function WhatsAppPanel({ eventId, selectedIds = [], onClearSelect
   const [logs, setLogs]       = useState([]);
   const [total, setTotal]     = useState(0);
   const [pages, setPages]     = useState(1);
+  const [logsEvent, setLogsEvent] = useState('');   // event name, as the server scoped the logs
   const [page, setPage]       = useState(1);
   const [query, setQuery]     = useState('');
   const [status, setStatus]   = useState('all');
@@ -157,6 +159,7 @@ export default function WhatsAppPanel({ eventId, selectedIds = [], onClearSelect
         setLogs(data.logs || []);
         setTotal(data.total || 0);
         setPages(data.pages || 1);
+        setLogsEvent(data.event?.event_name || '');
       })
       .catch((err) => {
         if (isCancel(err) || seq !== logSeq.current) return;
@@ -495,7 +498,18 @@ export default function WhatsAppPanel({ eventId, selectedIds = [], onClearSelect
               aria-label="Search WhatsApp logs"
             />
           </div>
+          {/* Delivery reports arrive later by Beem callback: refresh on demand, never by polling. */}
+          <button
+            type="button"
+            className="wa-retry"
+            onClick={() => { loadLogs(); loadSummary(); }}
+            disabled={logsLoading}
+            title="Reload the logs to see the latest delivery reports from Beem"
+          >
+            <RefreshCw size={13} /> Refresh
+          </button>
         </div>
+        {logsEvent && <p className="wa-muted wa-logs-event">Event: {logsEvent}</p>}
 
         <div className="wa-filters" role="tablist" aria-label="Filter by status">
           {STATUS_FILTERS.map((s) => (
@@ -522,14 +536,21 @@ export default function WhatsAppPanel({ eventId, selectedIds = [], onClearSelect
         )}
 
         <div className="wa-table-wrap">
-          <table className="wa-table">
+          <table className="wa-table wa-table--reports">
             <thead>
-              <tr><th>Guest</th><th>Phone</th><th>CN</th><th>Status</th><th>Updated</th><th>Detail</th></tr>
+              <tr>
+                <th>Guest</th><th>Phone</th><th>CN</th><th>Type</th><th>Status</th>
+                <th title="When the message was handed to Beem">Submitted</th>
+                <th title="From Beem's delivery report">Delivered</th>
+                <th title="From Beem's read report">Read</th>
+                <th title="Beem broadcast ID">Reference</th>
+                <th>Failed reason</th>
+              </tr>
             </thead>
             <tbody>
-              {logsLoading && <tr><td colSpan={6} className="wa-muted">Searching…</td></tr>}
+              {logsLoading && <tr><td colSpan={LOG_COLS} className="wa-muted">Searching…</td></tr>}
               {!logsLoading && logs.length === 0 && (
-                <tr><td colSpan={6} className="wa-muted">
+                <tr><td colSpan={LOG_COLS} className="wa-muted">
                   {query || status !== 'all' ? 'Nothing matches that search.' : 'No WhatsApp messages for this event yet.'}
                 </td></tr>
               )}
@@ -538,9 +559,19 @@ export default function WhatsAppPanel({ eventId, selectedIds = [], onClearSelect
                   <td>{l.guest_name || '—'}</td>
                   <td className="wa-mono">{l.phone_number}</td>
                   <td className="wa-mono">{l.invitation_code || '—'}</td>
+                  <td title={[l.template_id && `Template ${l.template_id}`, l.template_language, l.media_url && 'with card image'].filter(Boolean).join(' · ') || undefined}>
+                    {l.template_id ? 'Template' : 'WhatsApp'}
+                  </td>
                   <td><span className={`wa-status wa-status--${l.status}`} title={STATUS_HELP[l.status] || l.status}>{l.status}</span></td>
-                  <td className="wa-mono">{fmt(l.read_at || l.delivered_at || l.failed_at || l.sent_at || l.created_at)}</td>
-                  <td className="wa-detail">{l.error_message || l.beem_job_id || '—'}</td>
+                  <td className="wa-mono">{fmt(l.sent_at || l.accepted_at || l.created_at)}</td>
+                  <td className="wa-mono">{fmt(l.delivered_at)}</td>
+                  <td className="wa-mono">{fmt(l.read_at)}</td>
+                  <td className="wa-mono wa-ref" title={l.message_reference ? `Our reference: ${l.message_reference}` : undefined}>{l.beem_job_id || '—'}</td>
+                  <td className="wa-detail">
+                    {l.status === 'failed' || l.error_message
+                      ? <>{l.error_message || 'Failed at provider'}{l.failed_at && <span className="wa-muted wa-when"> · {fmt(l.failed_at)}</span>}</>
+                      : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>

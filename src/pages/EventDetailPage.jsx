@@ -7,6 +7,10 @@ import {
   Search, Share2, Shield, ThumbsDown, ThumbsUp, Ticket,
   Trash2, Users, UsersRound, X, MessageCircle, ChevronDown, ChevronLeft, ChevronRight,
 } from 'lucide-react';
+import {
+  FiBarChart2, FiCamera, FiClock, FiDownload, FiEdit3, FiGrid, FiHeart, FiImage, FiLayers,
+  FiMessageCircle, FiSend, FiUploadCloud, FiUserCheck, FiUsers, FiArrowRight, FiMic,
+} from 'react-icons/fi';
 import { getEvent, updateEvent, deleteInvitation, getVoiceMessages, deleteVoiceMessage,
   sendInvitationSms, sendBulkSms, getBulkSmsProgress, getSmsLogs, retrySms as apiRetrySms,
   listUsersDropdown, getThankYouInfo, saveThankYouTemplate, sendThankYouSms, sendThankYouBulkSms,
@@ -24,6 +28,18 @@ import ConfirmModal from '../components/ConfirmModal';
 import '../styles/events.css';
 import '../styles/voice-recorder.css';
 import '../styles/sms.css';
+import '../styles/event-tabs.css';
+
+/* Event sections. Every section stays mounted and is only hidden, so switching
+   tabs never interrupts a send, a poll or a guest selection. */
+const EVENT_TABS = [
+  { key: 'overview',  label: 'Overview',       icon: FiGrid },
+  { key: 'guests',    label: 'Guests',         icon: FiUsers },
+  { key: 'cards',     label: 'Card Generator', icon: FiImage },
+  { key: 'messaging', label: 'Sharing',        icon: FiSend },
+  { key: 'checkin',   label: 'Check-in',       icon: FiUserCheck,  invitationOnly: true },
+  { key: 'rsvp',      label: 'RSVP & Voice',   icon: FiHeart,      invitationOnly: true },
+];
 
 const EVENT_TYPES = [
   'Wedding', 'Kitchen Party', 'Birthday', 'Sendoff',
@@ -122,6 +138,14 @@ export default function EventDetailPage() {
   const { id }     = useParams();
   const navigate   = useNavigate();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') || 'overview';
+  // The tab lives in the URL so Back, refresh and shared links return to the same section
+  const goTab = (key) => {
+    const next = new URLSearchParams(searchParams);
+    if (key === 'overview') next.delete('tab'); else next.set('tab', key);
+    setSearchParams(next, { replace: true });
+  };
 
   const [data,          setData]          = useState(null);
   const [loading,       setLoading]       = useState(true);
@@ -739,13 +763,39 @@ export default function EventDetailPage() {
     : null;
   const assignedValue    = form.assigned_to == null ? '' : String(form.assigned_to);
 
+  // ── Sections (tabs) ──
+  const tabs = EVENT_TABS.filter((t) => !(t.invitationOnly && isContribution));
+  const tab  = tabs.some((t) => t.key === requestedTab) ? requestedTab : 'overview';
+  const onTabKey = (e) => {
+    const i = tabs.findIndex((t) => t.key === tab);
+    let n = null;
+    if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
+    if (e.key === 'ArrowLeft')  n = (i - 1 + tabs.length) % tabs.length;
+    if (e.key === 'Home')       n = 0;
+    if (e.key === 'End')        n = tabs.length - 1;
+    if (n === null) return;
+    e.preventDefault();
+    goTab(tabs[n].key);
+    document.getElementById(`ev-tab-${tabs[n].key}`)?.focus();
+  };
+  const panelProps = (key) => ({
+    id: `ev-panel-${key}`,
+    role: 'tabpanel',
+    'aria-labelledby': `ev-tab-${key}`,
+    hidden: tab !== key,
+  });
+  const rsvpAwaiting  = Math.max(0, (stats.total ?? 0) - (rsvp.attending ?? 0) - (rsvp.declined ?? 0));
+  const attendancePct = stats.total ? Math.round(((stats.checked_in ?? 0) / stats.total) * 100) : 0;
+  const importHref    = `/import?event=${id}`;
+  const startEdit     = () => { setDetailsOpen(true); setEditing(true); goTab('overview'); };
+
   return (
     <div className="events-page page-enter">
       <div className="events-container">
 
         {/* ── Breadcrumb ── */}
         <button className="ev-back" onClick={() => navigate('/events')}>
-          <ArrowLeft size={16} /> Events
+          <ArrowLeft size={16} /> My Events
         </button>
 
         {/* ── Event header ── */}
@@ -773,12 +823,40 @@ export default function EventDetailPage() {
                 </button>
               </>
             ) : (
-              <button className="btn-outline" onClick={() => { setDetailsOpen(true); setEditing(true); }}>
+              <button className="btn-outline" onClick={startEdit}>
                 <Pencil size={15} /> Edit Event
               </button>
             )}
           </div>
         </div>
+
+        {/* ── Section tabs ── */}
+        <div className="evt-tabs-wrap">
+          <div className="evt-tabs" role="tablist" aria-label="Event sections" onKeyDown={onTabKey}>
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={`ev-tab-${t.key}`}
+                aria-selected={tab === t.key}
+                aria-controls={`ev-panel-${t.key}`}
+                tabIndex={tab === t.key ? 0 : -1}
+                className={`evt-tab${tab === t.key ? ' is-active' : ''}`}
+                onClick={() => goTab(t.key)}
+              >
+                <t.icon size={16} aria-hidden="true" />
+                <span>{t.key === 'guests' ? `${isContribution ? 'Cards' : 'Guests'} (${invs.length})` : t.label}</span>
+                {t.key === 'messaging' && selectedIds.length > 0 && (
+                  <span className="evt-tab-count" aria-label={`${selectedIds.length} guests selected`}>{selectedIds.length}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ═════════════ OVERVIEW ═════════════ */}
+        <div {...panelProps('overview')}>
 
         {/* ── Stats row ── */}
         {isContribution ? (
@@ -1040,6 +1118,69 @@ export default function EventDetailPage() {
         </div>
         </div>
 
+        {/* ── What to do next: actions grouped by purpose, each leading to its section ── */}
+        <div className="evt-groups">
+          <section className="evt-group" aria-labelledby="evt-g-manage">
+            <h3 id="evt-g-manage" className="evt-group-title">Event management</h3>
+            <button type="button" className="evt-act" onClick={startEdit} disabled={editing}>
+              <FiEdit3 aria-hidden="true" /> <span>Edit event</span>
+            </button>
+            <button type="button" className="evt-act" onClick={() => goTab('guests')}>
+              <FiUsers aria-hidden="true" /> <span>Manage {isContribution ? 'cards' : 'guests'}</span>
+            </button>
+            {!isContribution && (
+              <button type="button" className="evt-act" onClick={() => navigate(importHref)}>
+                <FiUploadCloud aria-hidden="true" /> <span>Import guests</span>
+              </button>
+            )}
+          </section>
+
+          <section className="evt-group" aria-labelledby="evt-g-inv">
+            <h3 id="evt-g-inv" className="evt-group-title">Invitations</h3>
+            <button type="button" className="evt-act" onClick={() => goTab('cards')}>
+              <FiImage aria-hidden="true" /> <span>Generate cards</span>
+            </button>
+            <button type="button" className="evt-act" onClick={() => { switchInvView('grid'); goTab('guests'); }} disabled={invs.length === 0}>
+              <FiDownload aria-hidden="true" /> <span>Preview &amp; download cards</span>
+            </button>
+            <button type="button" className="evt-act" onClick={() => goTab('messaging')}>
+              <FiSend aria-hidden="true" /> <span>Share invitations</span>
+            </button>
+          </section>
+
+          {!isContribution && (
+            <section className="evt-group" aria-labelledby="evt-g-ops">
+              <h3 id="evt-g-ops" className="evt-group-title">Event day</h3>
+              <button type="button" className="evt-act" onClick={() => goTab('checkin')}>
+                <FiCamera aria-hidden="true" /> <span>Verify guests</span>
+              </button>
+              <button type="button" className="evt-act" onClick={() => goTab('rsvp')}>
+                <FiHeart aria-hidden="true" /> <span>RSVP &amp; voice messages</span>
+              </button>
+              <button type="button" className="evt-act" onClick={() => {
+                setDetailsOpen(true);
+                // wait for the details to be un-hidden before scrolling to them
+                requestAnimationFrame(() => document.getElementById('ev-all-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+              }}>
+                <FiBarChart2 aria-hidden="true" /> <span>Invitation analytics</span>
+              </button>
+            </section>
+          )}
+        </div>
+        </div>{/* /overview */}
+
+        {/* ═════════════ SHARING (messaging) ═════════════ */}
+        <div {...panelProps('messaging')}>
+        {/* ── WhatsApp (separate channel, separate provider, separate logs) ── */}
+        {canSendSms && !isContribution && (
+          <WhatsAppPanel
+            refreshKey={waRefresh}
+            eventId={id}
+            selectedIds={selectedIds}
+            onClearSelection={() => setSelectedIds([])}
+          />
+        )}
+
         {/* ── Post-event thank-you SMS — managers/admins, invitation events ── */}
         {!isContribution && canSendSms && (
           <div className="ev-inv-section ty-section" style={{ marginTop: '1.5rem' }}>
@@ -1203,14 +1344,68 @@ export default function EventDetailPage() {
           </div>
         )}
 
-        {/* ── WhatsApp (separate channel, separate provider, separate logs) ── */}
-        {canSendSms && !isContribution && (
-          <WhatsAppPanel
-            refreshKey={waRefresh}
-            eventId={id}
-            selectedIds={selectedIds}
-            onClearSelection={() => setSelectedIds([])}
-          />
+        </div>{/* /messaging (SMS logs below join this tab) */}
+
+        {/* ═════════════ CARD GENERATOR ═════════════ */}
+        <div {...panelProps('cards')}>
+          <div className="evt-cards">
+            <section className="evt-card-option">
+              <span className="evt-card-icon" aria-hidden="true"><FiImage size={22} /></span>
+              <h3>{isContribution ? 'Generate contribution cards' : 'Single invitation card'}</h3>
+              <p>
+                Upload your card design, enter a guest’s name and phone number, then generate.
+                Drag the QR code, name and CN code into place, regenerate, preview and download.
+              </p>
+              <ol className="evt-steps" aria-label="Steps">
+                <li>Upload design</li><li>Add guest</li><li>Generate</li><li>Position &amp; download</li>
+              </ol>
+              <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate(`/create?event=${id}`)}>
+                <FiImage size={16} /> {isContribution ? 'Open card generator' : 'Generate a card'}
+              </button>
+            </section>
+
+            {!isContribution && (
+              <section className="evt-card-option evt-card-option--feature">
+                <span className="evt-card-icon" aria-hidden="true"><FiLayers size={22} /></span>
+                <h3>Invitation + card for every guest</h3>
+                <p>
+                  Upload your guest spreadsheet and card design together. Every guest gets their own invitation,
+                  CN code, QR code, private link and personalised card in one run.
+                </p>
+                <ol className="evt-steps" aria-label="Steps">
+                  <li>Guest sheet</li><li>Card design</li><li>Position</li><li>Generate all</li>
+                </ol>
+                <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate(`${importHref}&mode=cards`)}>
+                  <FiLayers size={16} /> Generate for all guests
+                </button>
+              </section>
+            )}
+          </div>
+
+          <div className="evt-cards-foot">
+            <p>
+              {invs.length > 0
+                ? <><strong>{invs.filter((i) => i.image_url).length}</strong> of <strong>{invs.length}</strong> {isContribution ? 'cards' : 'invitations'} have a generated card.</>
+                : 'No cards generated for this event yet.'}
+            </p>
+            {invs.length > 0 && (
+              <button type="button" className="ui-link" onClick={() => { switchInvView('grid'); goTab('guests'); }}>
+                Preview, download &amp; share cards <FiArrowRight size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ═════════════ GUESTS ═════════════ */}
+        <div {...panelProps('guests')}>
+        {selectedIds.length > 0 && canSendSms && !isContribution && (
+          <div className="ui-alert ui-alert--info evt-selection-note">
+            <FiMessageCircle size={16} />
+            <span><strong>{selectedIds.length}</strong> {selectedIds.length === 1 ? 'guest' : 'guests'} selected for WhatsApp.</span>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => goTab('messaging')}>
+              Send from Sharing <FiArrowRight size={14} />
+            </button>
+          </div>
         )}
 
         {/* ── Invitations section ── */}
@@ -1240,6 +1435,11 @@ export default function EventDetailPage() {
               {guestsWithPhone > 0 && !bulkJob && (
                 <button className="btn-sms-bulk" onClick={() => setBulkSmsConfirm(true)}>
                   <MessageSquareText size={14} /> Send SMS/Text to All ({guestsWithPhone})
+                </button>
+              )}
+              {!isContribution && (
+                <button className="btn-outline" onClick={() => navigate(importHref)}>
+                  <FiUploadCloud size={15} /> Import Guests
                 </button>
               )}
               <button className="btn-gold" onClick={() => navigate(`/create?event=${id}`)}>
@@ -1452,6 +1652,75 @@ export default function EventDetailPage() {
           )}
         </div>
 
+        </div>{/* /guests */}
+
+        {/* ═════════════ CHECK-IN ═════════════ */}
+        {!isContribution && (
+          <div {...panelProps('checkin')}>
+            <div className="evt-summary">
+              <div className="evt-sum-tile evt-sum-tile--green">
+                <span>Checked in</span><strong>{stats.checked_in ?? 0}</strong>
+              </div>
+              <div className="evt-sum-tile">
+                <span>Not yet arrived</span><strong>{stats.pending ?? 0}</strong>
+              </div>
+              <div className="evt-sum-tile evt-sum-tile--gold">
+                <span>Attendance</span><strong>{attendancePct}%</strong>
+              </div>
+            </div>
+            <div className="evt-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={attendancePct} aria-label="Attendance">
+              <div style={{ width: `${attendancePct}%` }} />
+            </div>
+
+            <div className="evt-cards">
+              <section className="evt-card-option">
+                <span className="evt-card-icon" aria-hidden="true"><FiCamera size={22} /></span>
+                <h3>Scan &amp; verify at the gate</h3>
+                <p>
+                  Scan a guest’s QR code, type their CN code, or search by name.
+                  Each invitation can be checked in once.
+                </p>
+                <p className="evt-card-meta"><Shield size={14} aria-hidden="true" /> {assigneeLabel(ev)}</p>
+                <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate('/verify')}>
+                  <FiCamera size={16} /> Open scanner
+                </button>
+              </section>
+              <section className="evt-card-option">
+                <span className="evt-card-icon" aria-hidden="true"><FiClock size={22} /></span>
+                <h3>Check-in history</h3>
+                <p>Every QR scan and manual CN check-in, with who verified it and when.</p>
+                <button type="button" className="ui-btn ui-btn--secondary" onClick={() => navigate('/history')}>
+                  <FiClock size={16} /> View history
+                </button>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* ═════════════ RSVP & VOICE ═════════════ */}
+        {!isContribution && (
+          <div {...panelProps('rsvp')}>
+            <div className="evt-summary">
+              <div className="evt-sum-tile evt-sum-tile--green">
+                <span><ThumbsUp size={14} aria-hidden="true" /> Attending</span><strong>{rsvp.attending ?? 0}</strong>
+              </div>
+              <div className="evt-sum-tile evt-sum-tile--red">
+                <span><ThumbsDown size={14} aria-hidden="true" /> Declined</span><strong>{rsvp.declined ?? 0}</strong>
+              </div>
+              <div className="evt-sum-tile">
+                <span><Hourglass size={14} aria-hidden="true" /> No reply yet</span><strong>{rsvpAwaiting}</strong>
+              </div>
+              <div className="evt-sum-tile evt-sum-tile--lavender">
+                <span><FiMic size={14} aria-hidden="true" /> Voice messages</span><strong>{voiceMsgs.length}</strong>
+              </div>
+            </div>
+            <p className="evt-hint">
+              Guests reply from their invitation link. Each guest’s answer is also shown in the RSVP column of the guest list.{' '}
+              <button type="button" className="ui-link" onClick={() => { switchInvView('list'); goTab('guests'); }}>
+                View guest list <FiArrowRight size={13} />
+              </button>
+            </p>
+
         {/* ── Voice Messages section — Invitation Events only ── */}
         {!isContribution && (
         <div className="ev-inv-section" style={{ marginTop: '1.5rem' }}>
@@ -1516,7 +1785,11 @@ export default function EventDetailPage() {
         </div>
         )}
 
-        {/* ── SMS Logs section ── */}
+          </div>
+        )}{/* /rsvp */}
+
+        {/* ── SMS Logs section (part of the Sharing tab) ── */}
+        <div hidden={tab !== 'messaging'}>
         <div className="ev-inv-section" style={{ marginTop: '1.5rem' }}>
           <div className="ev-inv-head">
             <h2>SMS Logs</h2>
@@ -1587,6 +1860,7 @@ export default function EventDetailPage() {
             )
           )}
         </div>
+        </div>{/* /sms logs */}
 
       </div>
 

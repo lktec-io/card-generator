@@ -77,6 +77,9 @@ export const createEvent = (data)     => api.post('/events', data);
 export const getEvent    = (id)       => api.get(`/events/${id}`);
 export const updateEvent = (id, data) => api.put(`/events/${id}`, data);
 export const deleteEvent = (id)       => api.delete(`/events/${id}`);
+// Same GET /events/:id as getEvent, cancellable — Guest Contacts reads many events
+// and must stop the remaining requests when the page is left.
+export const getEventCancellable = (id, { signal } = {}) => api.get(`/events/${id}`, { signal });
 
 // ── Verification history ──────────────────────────────────────────────────────
 // Verifiers always get their own history (decided by the server from the login token);

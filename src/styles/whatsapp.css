@@ -273,7 +273,7 @@
   z-index: 1;
   text-align: left;
   padding: 0.5rem 0.7rem;
-  background: #1a1a1a;
+  background: var(--bg-elevated);
   color: var(--text-muted);
   font-size: 0.7rem;
   font-weight: 600;
@@ -290,6 +290,13 @@
 
 .wa-mono { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 0.73rem; color: var(--text-muted); }
 .wa-detail { color: var(--text-muted); max-width: 220px; overflow-wrap: anywhere; }
+
+/* delivery-report columns: the wrap already scrolls sideways on narrow screens */
+.wa-table--reports { min-width: 1080px; }
+.wa-table--reports td.wa-mono { white-space: nowrap; }
+.wa-ref { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.wa-when { white-space: nowrap; }
+.wa-logs-event { margin: 0.4rem 0 0.5rem; }
 
 .wa-status {
   display: inline-block;
