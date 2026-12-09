@@ -43,9 +43,18 @@ const TYPE_COLORS = {
   'Church Event': '#fbbf24', 'Corporate Event': '#94a3b8',
 };
 
+// Event date for display on this page only: DD/MM/YYYY.
+// A bare "YYYY-MM-DD" is formatted from its own digits (no timezone involved).
+// A full timestamp is read in local time — the same calendar day the previous
+// toLocaleDateString display showed — so the day can never shift.
 function formatDate(raw) {
   if (!raw) return '—';
-  return new Date(raw).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const pad = (n) => String(n).padStart(2, '0');
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw).trim());
+  if (plain) return `${plain[3]}/${plain[2]}/${plain[1]}`;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
 function formatDateTime(raw) {
