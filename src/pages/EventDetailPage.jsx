@@ -324,7 +324,8 @@ export default function EventDetailPage() {
     const url   = inviteLink(inv);
     const ev    = data?.event;
     const name  = ev?.event_name || 'tukio letu';
-    const date  = ev?.event_date ? new Date(ev.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+    // DD/MM/YYYY via the page's day-safe formatter; no line when the date is missing or invalid
+    const date  = ev?.event_date && formatDate(ev.event_date) !== '—' ? formatDate(ev.event_date) : null;
     const time  = ev?.event_time || null;
     const venue = ev?.venue      || null;
 
