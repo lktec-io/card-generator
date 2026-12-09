@@ -28,13 +28,17 @@ function buildMessage(template, vars) {
   return msg;
 }
 
+// DD/MM/YYYY (e.g. 20/11/2026). A plain YYYY-MM-DD string is used as-is;
+// a Date/timestamp uses server-local day parts, so the calendar day is the
+// same as the previous toLocaleDateString output (no timezone shift).
 function formatEventDate(raw) {
   if (!raw) return '';
-  try {
-    return new Date(raw).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  } catch {
-    return String(raw).split('T')[0];
-  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw).trim());
+  if (plain) return `${plain[3]}/${plain[2]}/${plain[1]}`;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw).split('T')[0];
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
 // sms_kind ('invitation' | 'thank_you') is added by migration_thank_you_sms.sql.
