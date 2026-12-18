@@ -173,6 +173,28 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ── Global UI font: Space Mono ───────────────────────────────────────────
+   Loaded in index.html (Google Fonts, 400/700 + italics). Applied to every
+   element, including inputs, buttons, selects and textareas, which do not
+   inherit the font by default. Placeholders and ::before/::after inherit it.
+   Card artwork is excluded on purpose, so generated and previewed cards keep
+   their own fonts:
+     .tpl        invitation templates (src/templates)
+     .cc-canvas  contribution card, captured to an image by html2canvas
+     .lp-ph      sample cards on the landing page
+     svg text    card previews, which mirror the server's Georgia rendering */
+html,
+body,
+body *:not(.tpl, .tpl *, .cc-canvas, .cc-canvas *, .lp-ph, .lp-ph *, svg text, svg tspan, svg textPath) {
+  font-family: Space Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace !important;
+}
+
+/* The excluded card roots keep the font they inherited before */
+.cc-canvas,
+.lp-ph {
+  font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+}
+
 /* ── Typography ──────────────────────────────────────────────────────── */
 
 h1, h2, h3 {

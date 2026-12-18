@@ -366,6 +366,59 @@
   border: 1px solid rgba(22, 163, 106, 0.22);
 }
 
+/* ── Guest row actions: one neutral glass style ──
+   Previously each button had its own colour (blue, purple, gold) and the
+   WhatsApp / Thank You buttons fell back to the browser's white button
+   background. Colour now only carries meaning: green on hover and for
+   "sent", red for "failed" and for delete. */
+.ui-green .row-actions .btn-action {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.72);
+}
+.ui-green .row-actions .btn-action:hover:not(:disabled) {
+  background: rgba(22, 163, 106, 0.16);
+  border-color: rgba(22, 163, 106, 0.45);
+  color: #7ee2b4;
+  transform: translateY(-1px);
+}
+.ui-green .row-actions .btn-delete { color: #f87171; }
+.ui-green .row-actions .btn-delete:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+.ui-green .row-actions .btn-sms--sent,
+.ui-green .row-actions .btn-thanks--sent { border-color: rgba(22, 163, 106, 0.5); color: #4ade80; }
+.ui-green .row-actions .btn-sms--failed { border-color: rgba(239, 68, 68, 0.5); color: #f87171; }
+
+/* "Send SMS/Text to All": green outline instead of blue */
+.ui-green .btn-sms-bulk {
+  background: rgba(22, 163, 106, 0.08);
+  border-color: rgba(22, 163, 106, 0.35);
+  color: #7ee2b4;
+}
+.ui-green .btn-sms-bulk:hover:not(:disabled) {
+  background: rgba(22, 163, 106, 0.18);
+  border-color: rgba(22, 163, 106, 0.6);
+  color: #a7f3d0;
+}
+
+/* WhatsApp status tiles: same glass tile for all; only the number carries
+   status colour (green delivered, red failed) — no tinted fills or borders */
+.ui-green .wa-tile,
+.ui-green .wa-tile--info,
+.ui-green .wa-tile--ok,
+.ui-green .wa-tile--read,
+.ui-green .wa-tile--bad {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.ui-green .wa-tile--info .wa-n,
+.ui-green .wa-tile--read .wa-n { color: #fff; }
+.ui-green .wa-tile--ok .wa-n  { color: #4ade80; }
+.ui-green .wa-tile--bad .wa-n { color: #f87171; }
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .ui-green .ev-info-grid { grid-template-columns: 1fr; }

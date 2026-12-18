@@ -285,6 +285,17 @@
   .dg-stat-value { font-size: 1.45rem; }
   .dg-event-side { width: 92px; }
   .dg-event-date { display: none; }
+  /* Space Mono is wide: let names use two lines instead of cutting them short */
+  .dg-event-name {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .dg-event-venue { align-items: flex-start; }
+  .dg-event-venue svg { flex-shrink: 0; margin-top: 0.2em; }
   .g-head-actions { width: 100%; }
   .g-head-actions .g-btn { flex: 1; }
 }
