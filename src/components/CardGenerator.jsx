@@ -1,8 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Draggable from 'react-draggable';
 import QRCode from 'qrcode';
+import {
+  FiAlertCircle, FiCalendar, FiCheckCircle, FiDownload, FiEye, FiImage,
+  FiMove, FiRefreshCw, FiType, FiUploadCloud, FiUser,
+} from 'react-icons/fi';
 import { generateCard, renderCard } from '../utils/api';
 import '../styles/create.css';
+import '../styles/ui-green.css';
+import '../styles/create-green.css';
 
 // ════════════════════════════════════════════════════════════════════════════
 //  ★ QR SIZE CONTROL ★  — change QR_SIZE and nothing else.
@@ -249,200 +255,237 @@ export default function CardGenerator({ event }) {
   const typeLabel     = cardType === 'double' ? 'Double' : 'Single';
 
   return (
-    <div className="create-page">
+    <div className="create-page ui-green cg page-enter">
 
       {/* Header */}
-      <div className="create-header">
-        <div className="create-ornament">✦ Invitation Studio ✦</div>
-        <h1>Create Invitation Card</h1>
-        {event && (
-          <p style={{ color: 'var(--gold)', fontSize: '0.88rem', marginTop: '0.25rem' }}>
-            {event.event_name}
-            {event.event_date && ` — ${new Date(event.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}
-          </p>
-        )}
-      </div>
+      <header className="g-page-head create-header">
+        <div>
+          <p className="g-eyebrow">Invitation Studio</p>
+          <h1 className="g-title">Create Invitation Card</h1>
+          {event && (
+            <p className="g-subtitle cg-event-line">
+              <FiCalendar aria-hidden="true" />
+              <strong>{event.event_name}</strong>
+              {event.event_date && ` — ${new Date(event.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+            </p>
+          )}
+        </div>
+      </header>
 
       <div className="create-layout">
 
         {/* ══ LEFT: Form ═══════════════════════════════════════════════════ */}
         <div className="form-panel">
 
-          {/* Upload */}
-          <div
-            className={`upload-box${dragOver ? ' drag-over' : ''}`}
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={e => { e.preventDefault(); setDragOver(false); handleImageFile(e.dataTransfer.files[0]); }}
-          >
-            {imagePreview
-              ? <img src={imagePreview} alt="Card preview" />
-              : (
-                <>
-                  <div className="upload-icon">🖼</div>
-                  <div className="upload-title">Upload Card Image</div>
-                  <div className="upload-sub">PNG / JPG · Click or drag &amp; drop</div>
-                </>
+          {/* Step 1 — card image */}
+          <section className="g-panel cg-step" aria-labelledby="cg-step-image">
+            <div className="cg-step-head">
+              <span className="cg-step-num" aria-hidden="true">1</span>
+              <div>
+                <h2 id="cg-step-image" className="cg-step-title"><FiImage aria-hidden="true" /> Card image</h2>
+                <p className="cg-step-hint">The invitation design the guest details are printed on.</p>
+              </div>
+            </div>
+
+            <div
+              className={`upload-box${dragOver ? ' drag-over' : ''}${imagePreview ? ' has-image' : ''}`}
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={e => { e.preventDefault(); setDragOver(false); handleImageFile(e.dataTransfer.files[0]); }}
+            >
+              {imagePreview
+                ? (
+                  <>
+                    <img src={imagePreview} alt="Card preview" />
+                    <span className="cg-upload-replace"><FiRefreshCw aria-hidden="true" /> Click or drop to replace</span>
+                  </>
+                )
+                : (
+                  <>
+                    <div className="upload-icon"><FiUploadCloud aria-hidden="true" /></div>
+                    <div className="upload-title">Upload Card Image</div>
+                    <div className="upload-sub">PNG / JPG · Click or drag &amp; drop</div>
+                  </>
+                )}
+            </div>
+            <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFileChange} />
+          </section>
+
+          {/* Step 2 — guest */}
+          <section className="g-panel cg-step" aria-labelledby="cg-step-guest">
+            <div className="cg-step-head">
+              <span className="cg-step-num" aria-hidden="true">2</span>
+              <div>
+                <h2 id="cg-step-guest" className="cg-step-title"><FiUser aria-hidden="true" /> Guest details</h2>
+                <p className="cg-step-hint">Printed on the card exactly as typed.</p>
+              </div>
+            </div>
+
+            {/* Guest name */}
+            <div className="form-group">
+              <label>Guest Name</label>
+              <input
+                type="text"
+                placeholder="e.g. John &amp; Jane Smith"
+                value={guestName}
+                onChange={e => setGuestName(e.target.value)}
+                maxLength={100}
+              />
+            </div>
+
+            {/* Phone */}
+            <div className="form-group">
+              <label>Phone <span className="form-optional">(optional)</span></label>
+              <input
+                type="tel"
+                placeholder="+255 7XX XXX XXX"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+              />
+            </div>
+
+            {/* Type — Single / Double */}
+            <div className="form-group">
+              <label>Type</label>
+              <div className="type-selector" role="radiogroup" aria-label="Card type">
+                {['single', 'double'].map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={cardType === t}
+                    className={`type-option${cardType === t ? ' type-option--active' : ''}`}
+                    onClick={() => setCardType(t)}
+                  >
+                    {t === 'single' ? 'Single' : 'Double'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Step 3 — text style */}
+          <section className="g-panel cg-step" aria-labelledby="cg-step-style">
+            <div className="cg-step-head">
+              <span className="cg-step-num" aria-hidden="true">3</span>
+              <div>
+                <h2 id="cg-step-style" className="cg-step-title"><FiType aria-hidden="true" /> Text style</h2>
+                <p className="cg-step-hint">Leave a size empty to use the default.</p>
+              </div>
+            </div>
+
+            {/* Font sizes — free input, empty = use server defaults (150 / 100) */}
+            <div className="font-size-row">
+              <div className="font-size-field">
+                <label>Name Size (px)</label>
+                <input
+                  type="number"
+                  value={nameFontSizeStr}
+                  placeholder="Enter Name Size"
+                  onChange={e => setNameFontSizeStr(e.target.value)}
+                />
+              </div>
+              {!isContribution && (
+                <div className="font-size-field">
+                  <label>CN Size (px)</label>
+                  <input
+                    type="number"
+                    value={cnFontSizeStr}
+                    placeholder="Enter CN Size"
+                    onChange={e => setCnFontSizeStr(e.target.value)}
+                  />
+                </div>
               )}
-          </div>
-          <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFileChange} />
-
-          {/* Guest name */}
-          <div className="form-group">
-            <label>Guest Name</label>
-            <input
-              type="text"
-              placeholder="e.g. John &amp; Jane Smith"
-              value={guestName}
-              onChange={e => setGuestName(e.target.value)}
-              maxLength={100}
-            />
-          </div>
-
-          {/* Phone */}
-          <div className="form-group">
-            <label>Phone <span className="form-optional">(optional)</span></label>
-            <input
-              type="tel"
-              placeholder="+255 7XX XXX XXX"
-              value={phone}
-              onChange={e => setPhone(e.target.value)}
-            />
-          </div>
-
-          {/* Type — Single / Double */}
-          <div className="form-group">
-            <label>Type</label>
-            <div className="type-selector" role="radiogroup" aria-label="Card type">
-              {['single', 'double'].map(t => (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={cardType === t}
-                  className={`type-option${cardType === t ? ' type-option--active' : ''}`}
-                  onClick={() => setCardType(t)}
-                >
-                  {t === 'single' ? 'Single' : 'Double'}
-                </button>
-              ))}
+              {!isContribution && (
+                <div className="font-size-field">
+                  <label>Type Size (px)</label>
+                  <input
+                    type="number"
+                    value={typeFontSizeStr}
+                    placeholder="Enter Type Size"
+                    onChange={e => setTypeFontSizeStr(e.target.value)}
+                  />
+                </div>
+              )}
             </div>
-          </div>
 
-          {/* Font sizes — free input, empty = use server defaults (150 / 100) */}
-          <div className="font-size-row">
-            <div className="font-size-field">
-              <label>Name Size (px)</label>
-              <input
-                type="number"
-                value={nameFontSizeStr}
-                placeholder="Enter Name Size"
-                onChange={e => setNameFontSizeStr(e.target.value)}
-              />
-            </div>
-            {!isContribution && (
-              <div className="font-size-field">
-                <label>CN Size (px)</label>
+            {/* Colors */}
+            <div className="color-pickers-grid">
+              <label className="color-picker-row">
+                <span className="color-picker-label">Name color</span>
                 <input
-                  type="number"
-                  value={cnFontSizeStr}
-                  placeholder="Enter CN Size"
-                  onChange={e => setCnFontSizeStr(e.target.value)}
+                  type="color" value={nameColor}
+                  className="cg-swatch"
+                  onChange={e => setNameColor(e.target.value)}
                 />
-              </div>
-            )}
-            {!isContribution && (
-              <div className="font-size-field">
-                <label>Type Size (px)</label>
-                <input
-                  type="number"
-                  value={typeFontSizeStr}
-                  placeholder="Enter Type Size"
-                  onChange={e => setTypeFontSizeStr(e.target.value)}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Colors */}
-          <div className="color-pickers-grid">
-            <div className="color-picker-row">
-              <span className="color-picker-label">Name color</span>
-              <input
-                type="color" value={nameColor}
-                onChange={e => setNameColor(e.target.value)}
-                style={{ width: 36, height: 28, border: 'none', cursor: 'pointer', background: 'none', padding: 0 }}
-              />
-              <span className="color-hex-sm">{nameColor}</span>
-            </div>
-            {!isContribution && (
-              <div className="color-picker-row">
-                <span className="color-picker-label">CN color</span>
-                <input
-                  type="color" value={cnColor}
-                  onChange={e => setCnColor(e.target.value)}
-                  style={{ width: 36, height: 28, border: 'none', cursor: 'pointer', background: 'none', padding: 0 }}
-                />
-                <span className="color-hex-sm">{cnColor}</span>
-              </div>
-            )}
-            {!isContribution && (
-              <div className="color-picker-row">
-                <span className="color-picker-label">Type color</span>
-                <input
-                  type="color" value={typeColor}
-                  onChange={e => setTypeColor(e.target.value)}
-                  style={{ width: 36, height: 28, border: 'none', cursor: 'pointer', background: 'none', padding: 0 }}
-                />
-                <span className="color-hex-sm">{typeColor}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Show/hide toggles */}
-          {!isContribution && (
-            <div className="toggle-row">
-              <label className="toggle-label">
-                <input type="checkbox" checked={showQR} onChange={e => setShowQR(e.target.checked)} />
-                Show QR
+                <span className="color-hex-sm">{nameColor}</span>
               </label>
-              <label className="toggle-label">
-                <input type="checkbox" checked={showCN} onChange={e => setShowCN(e.target.checked)} />
-                Show CN
-              </label>
-              <label className="toggle-label">
-                <input type="checkbox" checked={showType} onChange={e => setShowType(e.target.checked)} />
-                Show Type
-              </label>
+              {!isContribution && (
+                <label className="color-picker-row">
+                  <span className="color-picker-label">CN color</span>
+                  <input
+                    type="color" value={cnColor}
+                    className="cg-swatch"
+                    onChange={e => setCnColor(e.target.value)}
+                  />
+                  <span className="color-hex-sm">{cnColor}</span>
+                </label>
+              )}
+              {!isContribution && (
+                <label className="color-picker-row">
+                  <span className="color-picker-label">Type color</span>
+                  <input
+                    type="color" value={typeColor}
+                    className="cg-swatch"
+                    onChange={e => setTypeColor(e.target.value)}
+                  />
+                  <span className="color-hex-sm">{typeColor}</span>
+                </label>
+              )}
             </div>
-          )}
+
+            {/* Show/hide toggles */}
+            {!isContribution && (
+              <div className="toggle-row">
+                <label className="toggle-label">
+                  <input type="checkbox" checked={showQR} onChange={e => setShowQR(e.target.checked)} />
+                  Show QR
+                </label>
+                <label className="toggle-label">
+                  <input type="checkbox" checked={showCN} onChange={e => setShowCN(e.target.checked)} />
+                  Show CN
+                </label>
+                <label className="toggle-label">
+                  <input type="checkbox" checked={showType} onChange={e => setShowType(e.target.checked)} />
+                  Show Type
+                </label>
+              </div>
+            )}
+          </section>
 
           {/* Error */}
           {error && (
-            <div style={{
-              background: 'rgba(239,68,68,0.12)',
-              border: '1px solid rgba(239,68,68,0.30)',
-              borderRadius: 8, padding: '0.65rem 1rem',
-              color: '#f87171', fontSize: '0.84rem',
-            }}>
-              {error}
+            <div className="cg-error" role="alert">
+              <FiAlertCircle aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
           {/* Generate */}
           <button
-            className="btn-gold"
+            className="g-btn g-btn--primary cg-generate"
             onClick={handleGenerate}
             disabled={loading || !imageFile || !guestName.trim()}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
           >
-            {loading ? <><span className="btn-spinner" />Generating…</> : 'Generate Card'}
+            {loading
+              ? <><span className="btn-spinner" />Generating…</>
+              : <><FiCheckCircle aria-hidden="true" />Generate Card</>}
           </button>
 
           {/* Post-gen summary */}
           {result && (
-            <div className="inv-summary">
+            <div className="g-panel inv-summary">
               <div className="inv-code">{result.code}</div>
               <div className="inv-name">{result.guest_name}</div>
               {result.card_type && (
@@ -450,13 +493,17 @@ export default function CardGenerator({ event }) {
                   {result.card_type === 'double' ? 'Double' : 'Single'}
                 </div>
               )}
-              <div className="inv-drag-hint">Drag elements on the right, then download</div>
+              <div className="inv-drag-hint"><FiMove aria-hidden="true" /> Drag elements on the preview, then download</div>
             </div>
           )}
         </div>
 
         {/* ══ RIGHT: Drag canvas ═══════════════════════════════════════════ */}
-        <div className="drag-preview-wrap">
+        <section className="g-panel drag-preview-wrap" aria-labelledby="cg-preview-title">
+          <div className="cg-preview-head">
+            <h2 id="cg-preview-title" className="cg-step-title"><FiEye aria-hidden="true" /> Live preview</h2>
+            {imagePreview && <span className="g-panel-hint"><FiMove aria-hidden="true" /> Drag to reposition</span>}
+          </div>
           {imagePreview ? (
             <>
               {/* Legend */}
@@ -468,8 +515,7 @@ export default function CardGenerator({ event }) {
                 {!isContribution && showType && (
                   <span><span className="legend-dot" style={{ background: '#d4af37' }} />Type</span>
                 )}
-                {!isContribution && showQR && <span>QR (drag box)</span>}
-                <span style={{ marginLeft: 'auto', opacity: 0.6 }}>Drag to reposition</span>
+                {!isContribution && showQR && <span><span className="legend-dot legend-dot--qr" />QR (drag box)</span>}
               </div>
 
               {/* Canvas */}
@@ -594,14 +640,15 @@ export default function CardGenerator({ event }) {
               {result && (
                 <div className="download-bar">
                   <button
-                    className="btn-gold"
+                    className="g-btn g-btn--primary cg-download"
                     onClick={handleDownload}
                     disabled={downloading}
-                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
                   >
-                    {downloading ? <><span className="btn-spinner" />Preparing…</> : '⬇ Download Card'}
+                    {downloading
+                      ? <><span className="btn-spinner" />Preparing…</>
+                      : <><FiDownload aria-hidden="true" />Download Card</>}
                   </button>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', textAlign: 'center' }}>
+                  <div className="cg-download-hint">
                     Adjust positions above, then download
                   </div>
                 </div>
@@ -609,11 +656,11 @@ export default function CardGenerator({ event }) {
             </>
           ) : (
             <div className="result-placeholder">
-              <div className="result-placeholder-icon">🃏</div>
+              <div className="result-placeholder-icon"><FiImage aria-hidden="true" /></div>
               <div>Upload a card image to begin</div>
             </div>
           )}
-        </div>
+        </section>
 
       </div>
     </div>

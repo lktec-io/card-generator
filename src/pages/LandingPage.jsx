@@ -1,9 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaWhatsapp } from 'react-icons/fa';
 import {
-  MdPhone, MdSms, MdArrowForward, MdQrCode2, MdPeopleAlt,
-  MdVerified, MdInsights, MdBrush, MdEditCalendar, MdShare, MdHowToReg,
-} from 'react-icons/md';
+  FiArrowRight, FiBarChart2, FiCalendar, FiCheckCircle, FiMaximize, FiMenu,
+  FiMessageCircle, FiMessageSquare, FiPenTool, FiPhone, FiShare2, FiUserCheck,
+  FiUsers, FiX,
+} from 'react-icons/fi';
 import CardShowcase from '../components/landing/CardShowcase';
 import DemoVideo from '../components/landing/DemoVideo';
 import { isLoggedIn, isAdmin, canManage } from '../utils/auth';
@@ -11,8 +12,9 @@ import '../styles/landing.css';
 
 /**
  * Public CARDHUB landing page — no authentication, no dashboard data.
- * Same dark + gold theme as the app. Real card images and the demo video drop
- * into src/assets/landing/ (see the README there); placeholders until then.
+ * Green glass theme (Phase 2), over the app's own background photo.
+ * Real card images and the demo video live in src/assets/landing/
+ * (see the README there); placeholders show until they exist.
  */
 
 const PHONE_LOCAL = '0794987520';
@@ -22,18 +24,25 @@ const WA_URL  = `https://wa.me/${PHONE_INTL}?text=${encodeURIComponent(WA_TEXT)}
 const LOGIN_URL = '/login';
 
 const FEATURES = [
-  { Icon: MdBrush,     title: 'Beautiful Digital Invitations', text: 'Each guest’s name, invitation code and card type on your own design.' },
-  { Icon: MdPeopleAlt, title: 'Easy Guest Management',         text: 'Add guests one by one or import a list, then manage them per event.' },
-  { Icon: FaWhatsapp,  title: 'WhatsApp & SMS Sharing',        text: 'Send invitations by WhatsApp or SMS, with a log of every message.' },
-  { Icon: MdQrCode2,   title: 'QR-Based Guest Verification',   text: 'Scan the QR code at the gate, or enter the invitation code by hand.' },
-  { Icon: MdHowToReg,  title: 'RSVP Tracking',                 text: 'Guests confirm from their invitation link; see who is coming.' },
-  { Icon: MdInsights,  title: 'Event Insights',                text: 'Invited, checked-in and RSVP figures for every event.' },
+  { Icon: FiPenTool,       title: 'Beautiful Digital Invitations', text: 'Each guest’s name, invitation code and card type on your own design.' },
+  { Icon: FiUsers,         title: 'Easy Guest Management',         text: 'Add guests one by one or import a list, then manage them per event.' },
+  { Icon: FiMessageCircle, title: 'WhatsApp & SMS Sharing',        text: 'Send invitations by WhatsApp or SMS, with a log of every message.' },
+  { Icon: FiMaximize,      title: 'QR-Based Guest Verification',   text: 'Scan the QR code at the gate, or enter the invitation code by hand.' },
+  { Icon: FiUserCheck,     title: 'RSVP Tracking',                 text: 'Guests confirm from their invitation link; see who is coming.' },
+  { Icon: FiBarChart2,     title: 'Event Insights',                text: 'Invited, checked-in and RSVP figures for every event.' },
 ];
 
 const STEPS = [
-  { Icon: MdEditCalendar, title: 'Create Your Event',  text: 'Set up the event and prepare your invitation design.' },
-  { Icon: MdShare,        title: 'Generate & Share',   text: 'Personalise cards and share them by WhatsApp, SMS or link.' },
-  { Icon: MdVerified,     title: 'Manage Your Guests', text: 'Track responses and verify guests at the entrance.' },
+  { Icon: FiCalendar,    title: 'Create Your Event',  text: 'Set up the event and prepare your invitation design.' },
+  { Icon: FiShare2,      title: 'Generate & Share',   text: 'Personalise cards and share them by WhatsApp, SMS or link.' },
+  { Icon: FiCheckCircle, title: 'Manage Your Guests', text: 'Track responses and verify guests at the entrance.' },
+];
+
+/* Hero highlights: short labels of features listed further down the page */
+const HIGHLIGHTS = [
+  { Icon: FiMessageCircle, label: 'WhatsApp & SMS' },
+  { Icon: FiMaximize,      label: 'QR check-in' },
+  { Icon: FiUserCheck,     label: 'RSVP tracking' },
 ];
 
 /** Where "Access Dashboard" takes someone who is already signed in. */
@@ -47,10 +56,10 @@ function signedInHome() {
  * Signed out: the login page (the specified destination).
  * Signed in: straight to the user's own home — no pointless second login.
  */
-function DashboardCta({ loggedIn, className, label, signedInLabel = 'Go to Dashboard' }) {
+function DashboardCta({ loggedIn, className, label, signedInLabel = 'Go to Dashboard', onClick }) {
   return loggedIn
-    ? <Link to={signedInHome()} className={className}>{signedInLabel} <MdArrowForward aria-hidden="true" /></Link>
-    : <a href={LOGIN_URL} className={className}>{label} <MdArrowForward aria-hidden="true" /></a>;
+    ? <Link to={signedInHome()} className={className} onClick={onClick}>{signedInLabel} <FiArrowRight aria-hidden="true" /></Link>
+    : <a href={LOGIN_URL} className={className} onClick={onClick}>{label} <FiArrowRight aria-hidden="true" /></a>;
 }
 
 function Logo({ className = '' }) {
@@ -66,15 +75,42 @@ function Logo({ className = '' }) {
 
 export default function LandingPage() {
   const loggedIn = isLoggedIn();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
+
+  // mobile menu: Escape closes it
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
     <div className="lp">
-      <header className="lp-header">
-        <a href="/" className="lp-brand" aria-label="CardHub home"><Logo /></a>
-        <nav className="lp-header-nav" aria-label="Main">
-          <a href="#how" className="lp-link">How it works</a>
-          <a href="#contact" className="lp-link">Contact</a>
-          <DashboardCta loggedIn={loggedIn} className="lp-btn lp-btn--sm lp-btn--primary" label="Access Dashboard" />
+      <header className={`lp-header${menuOpen ? ' is-open' : ''}`}>
+        <div className="lp-header-bar">
+          <a href="/" className="lp-brand" aria-label="CardHub home"><Logo /></a>
+          <nav className="lp-header-nav" aria-label="Main">
+            <a href="#how" className="lp-link">How it works</a>
+            <a href="#contact" className="lp-link">Contact</a>
+            <DashboardCta loggedIn={loggedIn} className="lp-btn lp-btn--sm lp-btn--primary" label="Access Dashboard" />
+          </nav>
+          <button
+            type="button"
+            className="lp-menu-toggle"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="lp-mobile-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <FiX aria-hidden="true" /> : <FiMenu aria-hidden="true" />}
+          </button>
+        </div>
+        <nav id="lp-mobile-menu" className="lp-mobile-menu" aria-label="Mobile" hidden={!menuOpen}>
+          <a href="#how" className="lp-mobile-link" onClick={closeMenu}>How it works</a>
+          <a href="#contact" className="lp-mobile-link" onClick={closeMenu}>Contact</a>
+          <DashboardCta loggedIn={loggedIn} className="lp-btn lp-btn--primary" label="Access Dashboard" onClick={closeMenu} />
         </nav>
       </header>
 
@@ -82,7 +118,7 @@ export default function LandingPage() {
         {/* ── Hero + card showcase ── */}
         <section className="lp-hero" aria-labelledby="lp-hero-title">
           <div className="lp-hero-copy">
-            <p className="lp-eyebrow">Digital invitations made simple</p>
+            <p className="lp-eyebrow lp-eyebrow--pill"><span className="lp-dot" aria-hidden="true" />Digital invitations made simple</p>
             <h1 id="lp-hero-title" className="lp-display">
               Create Beautiful Invitations.
               <span className="lp-accent"> Share Every Moment.</span>
@@ -95,8 +131,15 @@ export default function LandingPage() {
               <DashboardCta loggedIn={loggedIn} className="lp-btn lp-btn--primary" label="Access Dashboard" />
               <a href="#contact" className="lp-btn lp-btn--ghost">Contact Us</a>
             </div>
+            <ul className="lp-highlights" aria-label="Highlights">
+              {HIGHLIGHTS.map(({ Icon, label }) => (
+                <li key={label}><Icon aria-hidden="true" />{label}</li>
+              ))}
+            </ul>
           </div>
-          <CardShowcase />
+          <div className="lp-hero-visual">
+            <CardShowcase />
+          </div>
         </section>
 
         {/* ── How it works + demo video ── */}
@@ -116,12 +159,17 @@ export default function LandingPage() {
               ))}
             </ol>
           </div>
-          <DemoVideo />
+          <div className="lp-video-frame">
+            <DemoVideo />
+          </div>
         </section>
 
         {/* ── Features ── */}
         <section className="lp-section" aria-labelledby="lp-features-title">
-          <h2 id="lp-features-title" className="lp-h2 lp-h2--center">Everything your event needs</h2>
+          <div className="lp-section-head">
+            <p className="lp-eyebrow">Features</p>
+            <h2 id="lp-features-title" className="lp-h2 lp-h2--center">Everything your event needs</h2>
+          </div>
           <ul className="lp-features">
             {FEATURES.map(({ Icon, title, text }) => (
               <li key={title} className="lp-feature">
@@ -144,10 +192,10 @@ export default function LandingPage() {
               <DashboardCta loggedIn={loggedIn} className="lp-btn lp-btn--primary" label="Get Started" signedInLabel="Open Dashboard" />
             </div>
             <div className="lp-contact-actions">
-              <a className="lp-contact-btn" href={`tel:${PHONE_LOCAL}`}><MdPhone aria-hidden="true" /> Call Us</a>
-              <a className="lp-contact-btn" href={`sms:${PHONE_LOCAL}`}><MdSms aria-hidden="true" /> Send SMS</a>
+              <a className="lp-contact-btn" href={`tel:${PHONE_LOCAL}`}><FiPhone aria-hidden="true" /> Call Us</a>
+              <a className="lp-contact-btn" href={`sms:${PHONE_LOCAL}`}><FiMessageSquare aria-hidden="true" /> Send SMS</a>
               <a className="lp-contact-btn lp-contact-btn--wa" href={WA_URL} target="_blank" rel="noopener noreferrer">
-                <FaWhatsapp aria-hidden="true" /> WhatsApp Us
+                <FiMessageCircle aria-hidden="true" /> WhatsApp Us
               </a>
             </div>
           </div>
